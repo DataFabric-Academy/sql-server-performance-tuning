@@ -63,8 +63,6 @@ obj/
 # ============================================
 # Documentation (if generated)
 # ============================================
-Trainer_Docs/*
-!Trainer_Docs/Course_Guide_4Days.md
 docs/_build/
 *.docx
 *.doc
@@ -83,17 +81,10 @@ docs/_build/
 .zcode/
 
 # ============================================
-# Trainer Deliverables (course production output) — policy per Production Plan open question #3
+# Trainer Deliverables — kept local only, never published to GitHub
+# (supersedes the old "re-include" policy from Production Plan open question #3)
 # ============================================
-!Trainer_Docs/Production_Plan_Course_and_Slides.md
-!Trainer_Docs/Slide_Blueprints/
-!Trainer_Docs/Slide_Blueprints/**
-!Trainer_Docs/SignOff/
-!Trainer_Docs/SignOff/**
-!Trainer_Docs/Decks/
-!Trainer_Docs/Decks/**
-!Trainer_Docs/build_decks.py
-!Trainer_Docs/_template_work.pptx
+Trainer_Docs/
 ~$*
 
 # ============================================
