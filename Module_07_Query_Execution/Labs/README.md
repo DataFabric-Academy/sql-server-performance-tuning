@@ -1,6 +1,6 @@
 # Lab 7: Execution Plan Analysis & Query Tuning (บทที่ 7)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab07** (Query execution/plan) + [Microsoft Learn — Intelligent Query Processing](https://learn.microsoft.com/sql/relational-databases/performance/intelligent-query-processing) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab07** (Query execution/plan) + [Microsoft Learn — Intelligent Query Processing](https://learn.microsoft.com/sql/relational-databases/performance/intelligent-query-processing) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — ใช้ SSMS เปิด **Include Actual Execution Plan (Ctrl+M)** ตลอดแล็บ
 
 ## Prerequisites
@@ -218,7 +218,7 @@ DROP PROCEDURE IF EXISTS dbo.usp_SearchOrders;
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab07 — `Trainer_Docs/10987/Labfiles/Lab07/`
+- ต้นฉบับแล็บ Lab07 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [IQP](https://learn.microsoft.com/sql/relational-databases/performance/intelligent-query-processing) · [Optional parameter optimization (2025)](https://learn.microsoft.com/sql/relational-databases/performance/optional-parameter-optimization) · [CE feedback for expressions (2025)](https://learn.microsoft.com/sql/relational-databases/performance/intelligent-query-processing-ce-feedback-for-expressions)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

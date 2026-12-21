@@ -7,7 +7,7 @@
         ก่อนอ่านสถิติรวมจาก sys.dm_os_wait_stats ผู้เรียนควร "เห็น" wait ที่ง่ายที่สุดก่อน
         — Session A ถือ transaction ค้าง (ยังไม่ COMMIT/ROLLBACK) แล้ว Session B มาแตะแถวเดียวกัน
         จะแขวนทันทีด้วย wait type LCK_M_X พร้อม blocking_session_id ชี้ไปที่ Session A
-        (Adapted from 10987C Demofiles Mod01 Demo2: Create hanging transaction /
+        (Adapted from the original course Demofiles Mod01 Demo2: Create hanging transaction /
         Start blocked transaction / DMV queries)
 
     OBJECTIVE:

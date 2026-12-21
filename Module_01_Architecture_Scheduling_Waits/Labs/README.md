@@ -1,6 +1,6 @@
 # Lab 1: Wait Statistics & CPU Pressure Analysis (บทที่ 1)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab01** (CPU and NUMA / Monitor Schedulers / Waits) + [Microsoft Learn — sys.dm_os_wait_stats](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-os-wait-stats-transact-sql) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab01** (CPU and NUMA / Monitor Schedulers / Waits) + [Microsoft Learn — sys.dm_os_wait_stats](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-os-wait-stats-transact-sql) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — ทุก Step รันได้ทันทีใน SSMS (สคริปต์อยู่ใน `Sections/*/Scripts/` ตามหัวข้อ)
 
 ## Prerequisites
@@ -233,7 +233,7 @@ WHERE wait_type = 'LCK_M_X';
 ```
 
 **Expected:** ระหว่างแขวน Window C เห็นแถวของ Window B `status = suspended`, `wait_type = LCK_M_X`, `blocking_session_id` = SPID ของ Window A และ `wait_time` เดินขึ้นเรื่อย ๆ; หลัง ROLLBACK Window B จบทันที และ Step 5 เห็น `LCK_M_X` มี `waiting_tasks_count ≥ 1` โดย `avg_wait_s` ≈ ระยะเวลาที่ทิ้งแขวนไว้
-> อ้างอิงรันจริง: **รอ sign-off รอบถัดไปบน SQL Server 2025 (17.x)** — กลไกยืนยันแล้วจากการรันจริงรอบก่อน (Exercise 5 พบโดยบังเอิญว่า session ที่ค้างสตรีมผลถือ lock ไป block `ALTER DATABASE` ด้วย `LCK_M_X`) และเดโมรูปแบบนี้ใช้สอนจริงในห้องเรียนตามโน้ตผู้สอน — รูปแบบอิงจาก 10987C Demofiles Mod01 Demo2
+> อ้างอิงรันจริง: **รอ sign-off รอบถัดไปบน SQL Server 2025 (17.x)** — กลไกยืนยันแล้วจากการรันจริงรอบก่อน (Exercise 5 พบโดยบังเอิญว่า session ที่ค้างสตรีมผลถือ lock ไป block `ALTER DATABASE` ด้วย `LCK_M_X`) และเดโมรูปแบบนี้ใช้สอนจริงในห้องเรียนตามโน้ตผู้สอน — รูปแบบอิงจากเดโม Demofiles Mod01 Demo2
 
 > **เกร็ด**: ใช้ UPDATE → UPDATE โดยเจตนา — บน DB ที่เปิด RCSI (VM ห้องเรียนตั้งไว้แล้ว) SELECT ธรรมดาจะไม่โดน block แต่ UPDATE ทับแถวเดิมยังต้องได้ X lock เสมอ จึงเดโมได้ทุกเครื่อง; ตัวเต็มเรื่อง lock chain / deadlock / isolation levels อยู่ **Lab 5 (Module 05)**
 > **ข้อควรระวัง**: ห้ามทิ้ง transaction ค้าง — ถ้าปิด SSMS ทั้งที่ยังถือ lock session ฝั่ง server จะค้างถือ lock ต่อไป (sleeping + open transaction) และ block คนอื่นต่อ — ตรวจ/เคลียร์ด้วย Cleanup ข้อ 1b ท้ายแล็บ
@@ -365,8 +365,8 @@ DBCC SQLPERF('sys.dm_os_wait_stats', CLEAR);
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab01 (CPU and NUMA, Monitor Schedulers, Waits) — `Trainer_Docs/10987/Labfiles/Lab01/`
-- 10987C Demofiles Mod01 Demo2 (Create hanging transaction / Start blocked transaction / DMV queries) — `Trainer_Docs/10987/Demofiles/Mod01/`
+- ต้นฉบับแล็บ Lab01 (CPU and NUMA, Monitor Schedulers, Waits) — เก็บภายในเครื่องผู้สอน
+- ต้นฉบับเดโม Demofiles Mod01 Demo2 (Create hanging transaction / Start blocked transaction / DMV queries) — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [sys.dm_os_wait_stats](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-os-wait-stats-transact-sql) · [sys.dm_os_schedulers](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-os-schedulers-transact-sql) · [Thread and Task Architecture Guide](https://learn.microsoft.com/sql/relational-databases/thread-and-task-architecture-guide)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

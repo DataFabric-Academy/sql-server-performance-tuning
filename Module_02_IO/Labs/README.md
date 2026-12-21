@@ -1,6 +1,6 @@
 # Lab 2: DiskSpd Benchmark & I/O Latency Analysis (บทที่ 2)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab02** (DiskSpd) + [Microsoft Learn — sys.dm_io_virtual_file_stats](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-io-virtual-file-stats-transact-sql) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab02** (DiskSpd) + [Microsoft Learn — sys.dm_io_virtual_file_stats](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-io-virtual-file-stats-transact-sql) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — ทุก Step รันได้ทันที (DiskSpd **v2.3** bundled อยู่ที่ `Labs/Tools/diskspd.exe` — เครื่อง ARM64 ใช้ `diskspd-arm64.exe`; รายละเอียด/SHA256 ที่ [`Labs/Tools/README.md`](Tools/README.md))
 
 ## Prerequisites
@@ -192,7 +192,7 @@ del D:\Temp\sqltest.dat
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab02 (ต้นฉบับแล็บจากชุด Microsoft 10987C — เวอร์ชัน DiskSpd เดิม 2.0.15, ปรับมาใช้ v2.3)
+- ต้นฉบับแล็บ DiskSpd (รุ่น DiskSpd เดิม 2.0.15, ปรับมาใช้ v2.3)
 - DiskSpd v2.3 — [github.com/microsoft/diskspd release v2.3](https://github.com/microsoft/diskspd/releases/tag/v2.3) (bundled ที่ [`Labs/Tools/`](Tools/README.md)) · Whitepaper: [`UsingDiskspdforSQLServer.docx`](Tools/UsingDiskspdforSQLServer.docx)
 - Microsoft Learn: [sys.dm_io_virtual_file_stats](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-io-virtual-file-stats-transact-sql) · [ZSTD backup compression (2025)](https://learn.microsoft.com/sql/relational-databases/backup-restore/backup-compression-sql-server)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)

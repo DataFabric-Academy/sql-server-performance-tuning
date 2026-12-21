@@ -7,7 +7,7 @@
 ![Status](https://img.shields.io/badge/Status-Active-success?style=for-the-badge)
 
 **คอร์ส SQL Server Performance Tuning ฉบับภาษาไทย**  
-*เนื้อหาถูกเรียบเรียงมาจาก Microsoft Course 10987C โดยมีการปรับปรุงเนื้อหาและสคริปต์ให้ทันสมัย*
+*เนื้อหาและสคริปต์ปรับปรุงใหม่ให้ทันสมัยสำหรับ SQL Server รุ่นล่าสุด*
 
 [📖 เริ่มต้นใช้งาน](#-การใช้งาน) • [📚 โครงสร้างบทเรียน](#-โครงสร้างบทเรียน-course-structure) • [🗓️ ตารางอบรม 4 วัน](Trainer_Docs/Course_Guide_4Days.md) • [🤝 Credits](#-credits)
 
@@ -27,7 +27,7 @@
 - ✅ **Modern Scripts** อัปเดตตาม SQL Server 2025 — Optimized Locking, IQP รุ่นใหม่ (OPPO, CE Feedback), Query Store ล่าสุด, TempDB ADR/Governance
 - ✅ **Hands-on Labs** รูปแบบ *Instruction + Code block* — ทุก Step รันได้ทันทีจากเอกสารเดียว
 - ✅ **Workload Scripts** สำหรับทดสอบและสาธิต
-- ✅ **Best Practices** จาก Microsoft Learn (Performance Hub), Course 10987C, Glenn Berry Diagnostic Queries (SQL Server 2025) และเครื่องมือชุมชน — First Responder Kit, PSBlitz
+- ✅ **Best Practices** จาก Microsoft Learn (Performance Hub), Glenn Berry Diagnostic Queries (SQL Server 2025) และเครื่องมือชุมชน — First Responder Kit, PSBlitz
 
 ---
 
@@ -151,9 +151,6 @@ Module_XX_Topic/
 ---
 
 ## 🤝 Credits
-
-### Original Course
-- **Microsoft Course 10987C**: Performance Tuning and Optimizing SQL Server
 
 ### Additional Resources
 - **[Glenn Berry](https://glennsqlperformance.com/)**: SQL Server Diagnostic Information Queries — อัปเดตรายเดือน มีรุ่นสำหรับ SQL Server 2025

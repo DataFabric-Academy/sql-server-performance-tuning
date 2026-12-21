@@ -1,7 +1,7 @@
 # Using DiskSpd ในสภาพแวดล้อม SQL Server (Reference)
 
 > **ที่มา**: แปล/ปรับจาก whitepaper **"Using DiskSpd in SQL Server environments"** — Writer: Robert Beene · Contributors: Jose Barreto, Ramu Konidena · Technical Reviewers: Robert Dorr, Mike Zawadzki, Nitin Verma, Dan Lovinger (Microsoft)
-> ต้นฉบับภาษาอังกฤษอยู่ที่ [`UsingDiskspdforSQLServer.docx`](UsingDiskspdforSQLServer.docx) ในโฟลเดอร์เดียวกัน (รุ่นล่าสุดที่ Microsoft เผยแพร่ — แนบมากับ 10987C Lab02) · Applies to: SQL Server ทุกเวอร์ชัน ยกเว้น Azure SQL Database
+> ต้นฉบับภาษาอังกฤษอยู่ที่ [`UsingDiskspdforSQLServer.docx`](UsingDiskspdforSQLServer.docx) ในโฟลเดอร์เดียวกัน (รุ่นล่าสุดที่ Microsoft เผยแพร่) · Applies to: SQL Server ทุกเวอร์ชัน ยกเว้น Azure SQL Database
 > **หมายเหตุ**: whitepaper เขียนสมัย DiskSpd 2.0 — คำสั่งทั้งหมดยังใช้ได้กับ **DiskSpd v2.3** ที่ bundled ในโฟลเดอร์นี้ ยกเว้นจุดที่ระบุไว้ใน[ภาคผนวก](#ภาคผนวกการเปลี่ยนแปลงยุค-20--v23) (ที่สำคัญ: ตัว `-h` เดิมถูกแทนด้วย `-Sh`) · ใช้ประกอบ [Lab 2: DiskSpd Benchmark](../README.md)
 
 ## สารบัญ

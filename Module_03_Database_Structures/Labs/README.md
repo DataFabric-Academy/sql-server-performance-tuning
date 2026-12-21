@@ -1,6 +1,6 @@
 # Lab 3: Pages, VLF & TempDB Internals (บทที่ 3)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab03** (tempdb files / IFI / VLF) + [Microsoft Learn — tempdb database](https://learn.microsoft.com/sql/relational-databases/databases/tempdb-database) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab03** (tempdb files / IFI / VLF) + [Microsoft Learn — tempdb database](https://learn.microsoft.com/sql/relational-databases/databases/tempdb-database) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — ทุก Step รันได้ทันทีใน SSMS
 
 ## Prerequisites
@@ -298,7 +298,7 @@ DROP TABLE IF EXISTS dbo.BadKeyTable, dbo.GoodKeyTable, dbo.LogBloat;
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab03 — `Trainer_Docs/10987/Labfiles/Lab03/`
+- ต้นฉบับแล็บ Lab03 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [tempdb database](https://learn.microsoft.com/sql/relational-databases/databases/tempdb-database) · [sys.dm_db_log_info](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-db-log-info-transact-sql) · [ADR in tempdb (2025)](https://learn.microsoft.com/sql/relational-databases/accelerated-database-recovery-concepts)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

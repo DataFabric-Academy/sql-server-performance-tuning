@@ -1,6 +1,6 @@
 # Lab 4: Memory Pressure & Buffer Pool Analysis (บทที่ 4)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab04** (Monitor Memory) + [Microsoft Learn — Memory Management Architecture](https://learn.microsoft.com/sql/relational-databases/memory-management-architecture-guide) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab04** (Monitor Memory) + [Microsoft Learn — Memory Management Architecture](https://learn.microsoft.com/sql/relational-databases/memory-management-architecture-guide) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — ทุก Step รันได้ทันทีใน SSMS
 
 ## Prerequisites
@@ -243,7 +243,7 @@ DROP TABLE IF EXISTS dbo.MO_Sessions;
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab04 — `Trainer_Docs/10987/Labfiles/Lab04/`
+- ต้นฉบับแล็บ Lab04 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [sys.dm_os_buffer_descriptors](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-os-buffer-descriptors-transact-sql) · [Memory Grant Feedback](https://learn.microsoft.com/sql/relational-databases/performance/intelligent-query-processing-memory-grant-feedback)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

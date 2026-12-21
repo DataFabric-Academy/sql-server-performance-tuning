@@ -1,6 +1,6 @@
 # Lab 5: Blocking, Deadlocks & Isolation Levels (บทที่ 5)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab05** (Isolation/Blocking/Deadlock) + [Microsoft Learn — Transaction locking and row versioning guide](https://learn.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide) + [Optimized locking (2025)](https://learn.microsoft.com/sql/relational-databases/performance/optimized-locking)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab05** (Isolation/Blocking/Deadlock) + [Microsoft Learn — Transaction locking and row versioning guide](https://learn.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide) + [Optimized locking (2025)](https://learn.microsoft.com/sql/relational-databases/performance/optimized-locking)
 > รูปแบบ: **Instruction + Code block** — ใช้ SSMS 3 หน้าต่าง (Session A, B, C)
 
 ## Prerequisites
@@ -243,7 +243,7 @@ ALTER DATABASE AdventureWorks2025 SET OPTIMIZED_LOCKING = OFF;  -- ตามต�
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab05 — `Trainer_Docs/10987/Labfiles/Lab05/`
+- ต้นฉบับแล็บ Lab05 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [Optimized locking](https://learn.microsoft.com/sql/relational-databases/performance/optimized-locking) · [Row versioning guide](https://learn.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide) · [ADR](https://learn.microsoft.com/sql/relational-databases/accelerated-database-recovery-concepts)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

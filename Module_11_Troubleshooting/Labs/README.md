@@ -1,6 +1,6 @@
 # Lab 11: "The Broken Server" — Capstone Troubleshooting (บทที่ 11)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C (End-to-end troubleshooting จากทุกโมดูล) + [Microsoft Learn — Performance Dashboard / Monitor SQL Server with DMVs](https://learn.microsoft.com/sql/relational-databases/performance/monitor-sql-server-with-dynamic-management-views) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากแบบฝึกหัด End-to-end troubleshooting (รวมจากทุกโมดูล) + [Microsoft Learn — Performance Dashboard / Monitor SQL Server with DMVs](https://learn.microsoft.com/sql/relational-databases/performance/monitor-sql-server-with-dynamic-management-views) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — ใช้ SSMS 4+ หน้าต่าง
 
 ## Prerequisites
@@ -208,7 +208,7 @@ EXEC dbo.CaptureBaselineSnapshot;   -- เก็บ baseline ปิดท้า�
 
 ## แหล่งอ้างอิง
 
-- 10987C Demofiles/Labfiles (ทุกโมดูล) — `Trainer_Docs/10987/`
+- ต้นฉบับเดโม/แล็บ (ทุกโมดูล) — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [Monitor with DMVs](https://learn.microsoft.com/sql/relational-databases/performance/monitor-sql-server-with-dynamic-management-views) · [Performance Dashboard](https://learn.microsoft.com/sql/tools/performance-dashboard) · [What's new in SQL Server 2025](https://learn.microsoft.com/sql/sql-server/what-s-new-in-sql-server-2025)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

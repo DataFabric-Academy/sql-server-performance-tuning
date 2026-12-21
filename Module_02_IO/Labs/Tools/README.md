@@ -19,7 +19,7 @@
 - **DiskSpd v2.3** — [microsoft/diskspd release v2.3](https://github.com/microsoft/diskspd/releases/tag/v2.3) (2026-09-04) จาก `DiskSpd.ZIP`
   - ระบบปฏิบัติการขั้นต่ำ: Windows 10 1803 (RS4)
   - หมายเหตุ: v2.3 เปลี่ยน default บางจุดจากรุ่นก่อน (ลำดับ affinity P-core ก่อน E-core; buffer แยกตาม PDE cache line) — ค่าที่วัดจึงอาจต่างเล็กน้อยจากที่ทำด้วย DiskSpd รุ่น 2.0.x
-- **UsingDiskspdforSQLServer.docx** — ต้นฉบับแนบมากับ 10987C Lab02 (whitepaper เขียนไว้ยุค DiskSpd 2.0 เนื้อหาแนวคิด/ไวยากรณ์พื้นฐานใช้ได้กับ v2.3)
+- **UsingDiskspdforSQLServer.docx** — whitepaper เขียนไว้ยุค DiskSpd 2.0 เนื้อหาแนวคิด/ไวยากรณ์พื้นฐานใช้ได้กับ v2.3
 
 ### SHA256 (ตรวจความถูกต้องของไฟล์)
 
@@ -33,4 +33,4 @@ dd4e57e1e8ccaf5d6437938f8aab7f17e9a1e6d8fba8a093006b7cadf16faea2  diskspd.exe
 
 ## ประวัติการอัปเดต
 
-- 2026-10-07: bundled ครั้งแรก — DiskSpd v2.3 (แทนที่ตัวที่แนบมากับ 10987C Lab02 ซึ่งเป็น v2.0.15 ปี 2017 และไม่ได้อยู่ใน git)
+- 2026-10-07: bundled ครั้งแรก — DiskSpd v2.3 (แทนที่ตัว v2.0.15 ปี 2017 ที่มากับชุดต้นฉบับ และไม่ได้อยู่ใน git)

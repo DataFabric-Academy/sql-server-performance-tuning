@@ -1,6 +1,6 @@
 # Lab 8: Query Store — Regression, Force Plan & Automatic Tuning (บทที่ 8)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab08** (Plan cache/Query Store) + [Microsoft Learn — Query Store](https://learn.microsoft.com/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store) + [Query Store Hints](https://learn.microsoft.com/sql/relational-databases/performance/query-store-hints-best-practices)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab08** (Plan cache/Query Store) + [Microsoft Learn — Query Store](https://learn.microsoft.com/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store) + [Query Store Hints](https://learn.microsoft.com/sql/relational-databases/performance/query-store-hints-best-practices)
 > รูปแบบ: **Instruction + Code block** — ใช้ SSMS + T-SQL
 
 ## Prerequisites
@@ -225,6 +225,6 @@ DROP INDEX IF EXISTS IX_SalesOrderHeader_CustomerID_OrderDate ON Sales.SalesOrde
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab08 — `Trainer_Docs/10987/Labfiles/Lab08/`
+- ต้นฉบับแล็บ Lab08 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [Query Store](https://learn.microsoft.com/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store) · [Query Store hints + ABORT_QUERY_EXECUTION](https://learn.microsoft.com/sql/relational-databases/performance/query-store-hints-best-practices) · [Automatic tuning](https://learn.microsoft.com/sql/relational-databases/automatic-tuning/automatic-tuning)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

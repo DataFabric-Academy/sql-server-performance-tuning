@@ -1,6 +1,6 @@
 # Lab 9: Extended Events — Query Performance, Deadlocks & Long-Running Queries (บทที่ 9)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab09** (XEvents) + [Microsoft Learn — Extended Events](https://learn.microsoft.com/sql/relational-databases/extended-events/extended-events) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab09** (XEvents) + [Microsoft Learn — Extended Events](https://learn.microsoft.com/sql/relational-databases/extended-events/extended-events) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — สร้าง session ด้วย T-SQL เป็นหลัก (Wizard ใช้เปรียบเทียบใน Exercise 1)
 
 ## Prerequisites
@@ -260,6 +260,6 @@ DROP EVENT SESSION [XE_TimedCapture] ON SERVER;
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab09 — `Trainer_Docs/10987/Labfiles/Lab09/`
+- ต้นฉบับแล็บ Lab09 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [Extended Events](https://learn.microsoft.com/sql/relational-databases/extended-events/extended-events) · [Extended Events sessions](https://learn.microsoft.com/sql/relational-databases/extended-events/sql-server-extended-events-sessions) · [Use SSMS XEvent profiler](https://learn.microsoft.com/sql/relational-databases/extended-events/use-the-ssms-xe-profiler)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

@@ -1,6 +1,6 @@
 # Lab 10: Baseline Collection & Daily Health Check (บทที่ 10)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab10** (Monitoring) + [Microsoft Learn — Performance monitoring tools](https://learn.microsoft.com/sql/relational-databases/performance/performance-monitoring-and-tuning-tools) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab10** (Monitoring) + [Microsoft Learn — Performance monitoring tools](https://learn.microsoft.com/sql/relational-databases/performance/performance-monitoring-and-tuning-tools) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 > รูปแบบ: **Instruction + Code block** — สร้าง baseline script ใช้ได้จริงกับ SQL Server 2025
 
 ## Prerequisites
@@ -233,7 +233,7 @@ GO
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab10 — `Trainer_Docs/10987/Labfiles/Lab10/`
+- ต้นฉบับแล็บ Lab10 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [Performance monitoring tools](https://learn.microsoft.com/sql/relational-databases/performance/performance-monitoring-and-tuning-tools) · [Server roles (2022+)](https://learn.microsoft.com/sql/relational-databases/security/authentication-access/server-level-roles)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)

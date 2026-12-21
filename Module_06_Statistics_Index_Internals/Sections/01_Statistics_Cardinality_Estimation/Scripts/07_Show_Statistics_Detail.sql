@@ -5,7 +5,7 @@
 -- Script: 05_Show_Statistics_Detail.sql
 -- Module: Module 06 - Statistics & Index Internals
 -- Purpose: Demonstrate DBCC SHOW_STATISTICS output interpretation
--- Source: Microsoft Learn / Course 10987C
+-- Source: Microsoft Learn
 -- ============================================================
 
 USE AdventureWorks2025;

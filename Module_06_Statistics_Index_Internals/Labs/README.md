@@ -1,6 +1,6 @@
 # Lab 6: Missing/Unused Index, Covering Index & Statistics (บทที่ 6)
 
-> **ที่มา**: ปรับปรุงจาก Microsoft 10987C **Lab06** (Indexes/Statistics) + [Microsoft Learn — Missing index DMVs](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-db-missing-index-details-transact-sql) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/) (หมวด Index & Statistics)
+> **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab06** (Indexes/Statistics) + [Microsoft Learn — Missing index DMVs](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-db-missing-index-details-transact-sql) + [Glenn Berry — SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/) (หมวด Index & Statistics)
 > รูปแบบ: **Instruction + Code block** — ทุก Step รันได้ทันทีใน SSMS
 
 ## Prerequisites
@@ -262,7 +262,7 @@ DROP TABLE IF EXISTS dbo.StatsTest;
 
 ## แหล่งอ้างอิง
 
-- 10987C Lab06 — `Trainer_Docs/10987/Labfiles/Lab06/`
+- ต้นฉบับแล็บ Lab06 — เก็บภายในเครื่องผู้สอน
 - Microsoft Learn: [Missing index DMVs](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-db-missing-index-details-transact-sql) · [Columnstore what's new (2025)](https://learn.microsoft.com/sql/relational-databases/indexes/columnstore-indexes-what-s-new) · [Persisted stats on secondaries (2025)](https://learn.microsoft.com/sql/relational-databases/performance/persisted-stats-secondary-replicas)
 - Glenn Berry: [SQL Server 2025 Diagnostic Queries](https://glennsqlperformance.com/resources/)
 - สคริปต์ของแล็บนี้อยู่ใน `Sections/*/Scripts/` ของโมดูล จัดตามหัวข้อที่เกี่ยวข้อง (ลิงก์ในแต่ละ Exercise)
