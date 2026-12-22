@@ -167,12 +167,14 @@ File ที่ 1 เท่านั้น:
 
 | Map | หน้าที่ | ความละเอียด | ครอบคลุม 1 แผ่น | ตำแหน่งแผ่นแรก (file 1) |
 |:----|:--------|:------------|:----------------|:------------------------|
-| **PFS** (Page Free Space) | page ไหนว่าง/เต็มแค่ไหน (5 ระดับ: ว่าง, 1–50%, 51–80%, 81–95%, เต็ม) + เป็น IAM page หรือเป็นส่วน mixed extent หรือไม่ | 1 byte ต่อ 1 page | 8,088 pages (~64 MB) | **1:1** (m_type 11) |
-| **GAM** (Global Allocation Map) | extent ไหน "ว่าง" (bit 1 = ว่าง, bit 0 = ถูกใช้) | 1 bit ต่อ 1 extent | 64,000 extents (~4 GB) | **1:2** (m_type 8) |
-| **SGAM** (Shared GAM) | extent ไหนเป็น **mixed** และยังมี page ว่างให้เช่า (bit 1 = ยังว่าง) | 1 bit ต่อ 1 extent | 64,000 extents (~4 GB) | **1:3** (m_type 9) |
-| **IAM** (Index Allocation Map) | object นี้ (per allocation unit ต่อ file) ใช้ extent/page ไหนบ้าง | แผนที่ต่อ object | ของ object นั้น ๆ | กระจาย (1 ใบต่อ ~4 GB ต่อ file) |
+| **PFS** (Page Free Space) page | page ไหนว่าง/เต็มแค่ไหน (5 ระดับ: ว่าง, 1–50%, 51–80%, 81–95%, เต็ม) + เป็น IAM page หรือเป็นส่วน mixed extent หรือไม่ | 1 byte ต่อ 1 page | 8,088 pages (~64 MB) | **1:1** (m_type 11) |
+| **GAM** (Global Allocation Map) page | extent ไหน "ว่าง" (bit 1 = ว่าง, bit 0 = ถูกใช้) | 1 bit ต่อ 1 extent | 64,000 extents (~4 GB) | **1:2** (m_type 8) |
+| **SGAM** (Shared GAM) page | extent ไหนเป็น **mixed** และยังมี page ว่างให้เช่า (bit 1 = ยังว่าง) | 1 bit ต่อ 1 extent | 64,000 extents (~4 GB) | **1:3** (m_type 9) |
+| **IAM** (Index Allocation Map) page | object นี้ (per allocation unit ต่อ file) ใช้ extent/page ไหนบ้าง | แผนที่ต่อ object | ของ object นั้น ๆ | กระจาย (1 ใบต่อ ~4 GB ต่อ file) |
 
 อ่านเป็นภาษาพูด: **"PFS ดูความเต็มของหน้า, GAM ดู extent ว่าง, SGAM ดู extent ที่แชร์แล้วยังว่าง, IAM ดูว่า object นี้ได้ที่ไหนบ้าง"**
+
+> **กันสับสน — "PFS" คือชื่อพ้อง 2 อย่าง**: (1) กลไก **Page Free Space** ที่ engine ใช้หาที่ว่างเพื่อปรับปรุงข้อมูล — หา page ที่มีที่ว่างพอสำหรับแถวใหม่ (heap วางได้ทุกหน้า ไม่ได้เรียงตาม key แบบ clustered index) หรือแถวเดิมที่โตขึ้นจาก UPDATE และ (2) **PFS page** ซึ่งเป็น allocation map page จริง ๆ (m_type 11) ที่เก็บความเต็ม 1 byte ต่อ 1 page — กลไกในข้อ (1) ทำงานโดยอ่านค่าจาก PFS page ในข้อ (2) ต่างระดับกันแต่ใช้ชื่อพ้องกัน จึงต้องดูจากบริบทว่ากำลังพูดถึงอย่างใด
 
 ### 3.1 เปิดดูแผนที่จริงด้วย DBCC PAGE
 
