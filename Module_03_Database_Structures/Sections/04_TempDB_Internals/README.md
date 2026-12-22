@@ -11,7 +11,7 @@
 
 ## ทำไม tempdb จึงปิดท้ายโมดูลนี้
 
-เพราะ tempdb คือจุดที่ทฤษฎีทั้งสาม section แรก "หมัก" พร้อมกัน: การจัดสรรพื้นที่แบบ extent (3.1) ผ่านแผนที่ PFS/GAM/SGAM ที่ถูกแย่งจากทุก session ไปพร้อมกัน, ไฟล์หลายไฟล์ที่ต้องเท่ากันเพื่อ proportional fill (3.2) และ log ที่ต้อง truncate เร็วพอสำหรับ transaction ล้านชิ้นต่อนาที (3.3) — อีกทั้ง SQL Server 2025 ยังเปลี่ยนขีดความสามารถของ tempdb สองเรื่องใหญ่: **ADR ใน tempdb** และ **TempDB Space Resource Governance**
+เพราะ tempdb คือจุดที่ทฤษฎีจากสาม section แรกมาบรรจบกัน: การจัดสรรพื้นที่แบบ extent (3.1) ผ่านแผนที่ PFS/GAM/SGAM ที่ถูกแย่งจากทุก session ไปพร้อมกัน, ไฟล์หลายไฟล์ที่ต้องเท่ากันเพื่อ proportional fill (3.2) และ log ที่ต้อง truncate เร็วพอสำหรับ transaction ล้านชิ้นต่อนาที (3.3) — อีกทั้ง SQL Server 2025 ยังเปลี่ยนขีดความสามารถของ tempdb สองเรื่องใหญ่: **ADR ใน tempdb** และ **TempDB Space Resource Governance**
 
 เส้นทางของ Section:
 

@@ -323,7 +323,7 @@ Auto Shrink → ย้าย page มากองหน้าไฟล์ → in
 | โมดูล/Section | ใช้อะไรจาก section นี้ |
 |:--------------|:------------------------|
 | Section 3.3 | log file ไม่ใช้ proportional fill, VLF จากการ grow, IFI กับ log ≤ 64 MB บน 2022+ |
-| Section 3.4 | tempdb 4 ไฟล์เท่ากันคือ proportional fill และ allocation contention ที่หมักไว้ |
+| Section 3.4 | tempdb 4 ไฟล์เท่ากันคือ proportional fill และ allocation contention ที่เอามาใช้จริง |
 | Module 4 (Memory) | พื้นที่ว่างในไฟล์ ≠ พื้นที่ว่างใน buffer pool — คนละภาพ |
 | Module 6 (Indexes) | AUTO_SHRINK คือเพื่อนซี้ของ fragmentation — ตรวจ avg_fragmentation_in_percent หลังใครไป shrink |
 | Module 10 (Monitoring) | เก็บ file stats + growth settings เป็น baseline ประจำ |
