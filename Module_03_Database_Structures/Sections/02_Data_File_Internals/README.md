@@ -11,7 +11,7 @@
 
 ## ทำไม Section นี้จึงอยู่ตรงนี้
 
-Section 3.1 เราเห็นแล้วว่าข้อมูลอยู่ในรูป Page/Extent ภายใน Data File — คำถามชั้นถัดไปของผู้ดูแลระบบคือ **"ไฟล์ควรมีกี่ไฟล์ โตอย่างไร วางที่ไหน และเมื่อไรที่การตั้งค่าไฟล์กลายเป็นคอขวด"** ทั้งหมดนี้ตัดสินกันที่สามกลไก: **Proportional Fill** (กระจายงานระหว่างไฟล์), **Instant File Initialization** (ตัดราคาการเปิดพื้นที่ใหม่) และ **Autogrowth** (เครื่องยางยามฉุกเฉิน ไม่ใช่กลยุทธ์เติบโต)
+Section 3.1 เราเห็นแล้วว่าข้อมูลอยู่ในรูป Page/Extent ภายใน Data File — คำถามชั้นถัดไปของผู้ดูแลระบบคือ **"ไฟล์ควรมีกี่ไฟล์ โตอย่างไร วางที่ไหน และเมื่อไรที่การตั้งค่าไฟล์กลายเป็นคอขวด"** ทั้งหมดนี้ตัดสินกันที่สามกลไก: **Proportional Fill** (กระจายงานระหว่างไฟล์), **Instant File Initialization** (ตัดราคาการเปิดพื้นที่ใหม่) และ **Autogrowth** (safety net — ใช้ในกรณีฉุกเฉิน)
 
 เส้นทางของ Section:
 
@@ -211,7 +211,7 @@ GO
 
 ---
 
-## 4. Autogrowth — เครื่องยางยาม ไม่ใช่กลยุทธ์
+## 4. Autogrowth — safety net: ใช้ในกรณีฉุกเฉิน
 
 ### 4.1 หลักคิด
 
@@ -336,7 +336,7 @@ Auto Shrink → ย้าย page มากองหน้าไฟล์ → in
 1. ทะเบียนไฟล์อ่านจาก `sys.database_files`/`sys.master_files` — หน่วย `size` คือ page (8 KB) และระวัง overflow กับ `max_size`
 2. **Proportional Fill** แจกงานตามสัดส่วนพื้นที่ว่าง — จึงต้องมีไฟล์ขนาด/growth เท่ากัน ไม่งั้นไฟล์ใหญ่กลายเป็น hotspot (พิสูจน์แล้ว: 192 pages ลง 4 ไฟล์ tempdb ได้ 40/48/56/48)
 3. **IFI** ข้าม zero-fill ทำให้ CREATE/RESTORE/autogrow ของ data file เร็วมาก — ตรวจด้วย `sys.dm_server_services.instant_file_initialization_enabled`; ตั้งแต่ 2022 log autogrow ≤ 64 MB ก็ได้ราคา IFI
-4. **Autogrowth คือ safety net** — MB คงที่ ขนาดเหมาะสม เท่ากันทุกไฟล์; มองประวัติ grow ด้วย XE (ไม่ใช่ Default Trace)
+4. **Autogrowth = safety net (ใช้ในกรณีฉุกเฉิน)** — MB คงที่ ขนาดเหมาะสม เท่ากันทุกไฟล์; มองประวัติ grow ด้วย XE (ไม่ใช่ Default Trace)
 5. `DBCC SHOWFILESTATS` + `sys.dm_io_virtual_file_stats` คือคู่ตรวจ "พื้นที่เหลือ + ความเจ็บต่อไฟล์"
 6. **ห้าม AUTO_SHRINK** — วงจร shrink→fragmentation→grow คือต้นทุนสองชั้นโดยไม่ได้อะไรกลับมา
 
