@@ -456,16 +456,76 @@ SELECT cpu_count, socket_count, scheduler_count, numa_node_count FROM sys.dm_os_
 
 ## 8. Locking Hints — เข็มทิศฉุกเฉิน (ใช้เมื่อรู้ว่าทำไม)
 
-Table hint ช่วย override พฤติกรรมเริ่มต้นเฉพาะ query — พลังสูง ความเสี่ยงสูง ใช้เมื่อ "เข้าใจกลไกข้างบนแล้ว" ไม่ใช่ปิดอาการ:
+Table hint ช่วย override พฤติกรรมเริ่มต้นเฉพาะ query — พลังสูง ความเสี่ยงสูง ใช้เมื่อ "เข้าใจกลไกข้างบนแล้ว" ไม่ใช่ปิดอาการ
+hint มี**สองกลุ่ม**ต้องแยกให้ออกก่อนเลือกใช้:
+
+- **กลุ่มปรับ Lock Mode** (`ROWLOCK`, `PAGLOCK`, `TABLOCK`, `TABLOCKX`, `UPDLOCK`, `XLOCK`) — ล็อก "ที่ไหน/แบบไหน" — เราตัดสิน granularity แทน engine ซึ่งตรงข้ามกับ Dynamic Locking (หัวข้อ 2) และ Lock Escalation (หัวข้อ 4) ที่ engine เป็นผู้ตัดสิน
+- **กลุ่มปรับ Isolation Level** (`READCOMMITTED`/`READCOMMITTEDLOCK`, `READUNCOMMITTED`/`NOLOCK`, `REPEATABLE READ`, `SERIALIZABLE`/`HOLDLOCK`, `READPAST`) — เปลี่ยน "กติกาการอ่าน" เฉพาะตารางที่แปะ ซึ่งเล็กกว่า `SET TRANSACTION ISOLATION LEVEL` (Section 5.1 — ปรับทั้ง session) จึงแก้ได้ระดับ query เดียว
+
+### 8.1 กลุ่มปรับ Lock Mode
 
 | Hint | ทำอะไร | เคสที่ควร / ไม่ควร |
 |:-----|:--------|:--------------------|
-| `NOLOCK` / `READ UNCOMMITTED` | อ่านโดยไม่ขอ S lock + เห็นข้อมูล uncommitted | ✅ ตัวเลขประมาณที่ tolerate ได้ (dashboard หยาบ) ❌ รายงานการเงิน — เสี่ยง dirty read + **allocation scan anomaly** (อ่านซ้ำ/ข้ามแถวระหว่าง page split) |
-| `READCOMMITTEDLOCK` | บังคับ READ COMMITTED แบบ pessimistic (ข้าม RCSI) | ✅ สอน/จำลองอาการ, เคสต้องการค่า "commit ล่าสุดแบบล็อก" ❌ ใช้ทิ้ง ๆ ทั่ว app — blocking กลับมา |
-| `UPDLOCK` | ขอ U lock ทันทีและถือจนจบ tran | ✅ รูปแบบ "อ่านเพื่อแก้" กัน lost update |
-| `XLOCK` | ขอ X lock ทันที | เคสบล็อกสูงสุด (ใช้น้อยจริง) |
-| `TABLOCK` / `TABLOCKX` | บังคับล็อกระดับตาราง | ✅ bulk load (`TABLOCK` + BU) ❌ OLTP |
+| `ROWLOCK` | บังคับล็อกระดับแถวตั้งแต่ต้น (แทน dynamic locking ที่อาจเลือก page ให้เอง) — **แต่ไม่ได้กัน escalation** (พิสูจน์จากรันจริงด้านล่าง: อ่าน 12,000 แถวแปะ `ROWLOCK` ก็ยังถูกรวมเป็น `OBJECT S` ก้อนเดียว) | ✅ ต้องการคุม granularity ระดับแถวเฉพาะ statement นั้น ❌ หวังใช้ "กัน escalation" — ยากัน escalation ตัวจริงคือ `ALTER TABLE ... SET (LOCK_ESCALATION = DISABLE)` (หัวข้อ 4) |
+| `PAGLOCK` | บังคับล็อกระดับ page — รวมแถวที่ประชิดกันเป็นก้อนเดียว | ✅ สแกนช่วงกว้างที่แถวอยู่ติดกัน ลดจำนวน lock object ❌ แถวกระจาย — ได้ page lock เยอะแถมปกป้องแถวที่ไม่ได้แตะด้วย |
+| `TABLOCK` | บังคับ lock ระดับตารางฝั่ง Shared (คู่ `BULK INSERT` คือ `BU` lock — หัวข้อ 3 — ยอมให้หลาย client โหลดพร้อมกัน) | ✅ bulk load ❌ OLTP |
+| `TABLOCKX` | Exclusive ระดับตาราง — กันทุกคนจนจบ statement/transaction | ✅ batch กลางคืนที่จะครองตารางทั้งตัว ❌ งานสด |
+| `UPDLOCK` | ขอ U lock ทันทีและถือจนจบ tran — ตัดจังหวะ S→X conversion ที่เป็นต้นเหตุ deadlock จากการสแกน (หัวข้อ 3) | ✅ รูปแบบ "อ่านเพื่อแก้" กัน lost update |
+| `XLOCK` | ขอ X lock ทันทีตั้งแต่ตอนอ่าน | เคส "ต้องการกันแม้แต่คนอ่าน" — บล็อกสูงสุด (ใช้น้อยจริง) |
+
+### เดโม `ROWLOCK` — บังคับ granularity ระดับแถว และขีดจำกัดของมันต่อ escalation
+
+ทดสอบด้วยการอ่านภายใต้ `REPEATABLE READ` (S lock ถือจนจบ tran จึงส่อง `dm_tran_locks` ได้ชัด) เทียบสองขนาด — ใต้/เกินเกณฑ์ escalation:
+
+```sql
+USE AdventureWorks;
+DROP TABLE IF EXISTS dbo.DemoHints;
+CREATE TABLE dbo.DemoHints (ID INT PRIMARY KEY, Payload NVARCHAR(60));
+INSERT dbo.DemoHints (ID, Payload)
+SELECT TOP (12000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)),
+    N'p' + CAST(ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS NVARCHAR(10))
+FROM sys.all_objects AS a CROSS JOIN sys.schemas AS s;
+
+-- 1) อ่าน 4,000 แถว (ใต้เกณฑ์ ~5,000) — hint บังคับ KEY granularity ได้จริง
+BEGIN TRANSACTION;
+    SELECT COUNT_BIG(*) FROM dbo.DemoHints WITH (ROWLOCK, REPEATABLEREAD) WHERE ID <= 4000;
+    SELECT resource_type, request_mode, COUNT(*) AS lock_count
+    FROM sys.dm_tran_locks
+    WHERE request_session_id = @@SPID AND resource_database_id = DB_ID()
+    GROUP BY resource_type, request_mode ORDER BY lock_count DESC;
+ROLLBACK TRANSACTION;
+-- เห็น KEY (S) 4,000 ก้อน + PAGE (IS) — ไม่มี OBJECT (S)
+
+-- 2) อ่าน 12,000 แถว (เกินเกณฑ์) — escalation ยังมาแม้แปะ ROWLOCK
+BEGIN TRANSACTION;
+    SELECT COUNT_BIG(*) FROM dbo.DemoHints WITH (ROWLOCK, REPEATABLEREAD);
+    SELECT resource_type, request_mode, COUNT(*) AS lock_count
+    FROM sys.dm_tran_locks
+    WHERE request_session_id = @@SPID AND resource_database_id = DB_ID()
+    GROUP BY resource_type, request_mode ORDER BY lock_count DESC;
+ROLLBACK TRANSACTION;
+-- เห็น OBJECT (S) 1 ก้อน — KEY หายหมด (ถูกรวมแล้ว) แม้มี hint
+DROP TABLE IF EXISTS dbo.DemoHints;
+```
+
+**ผลที่ได้ (รันจริง):** กรณี 4,000 แถว — `KEY (S) 4,000 + PAGE (IS) 21` ตามที่ hint สั่ง; กรณี 12,000 แถว — **`OBJECT (S) 1` ก้อนเดียว** แม้แปะ `ROWLOCK` (KEY ถูก escalation รวมหมด) — สรุปสอน: `ROWLOCK` คุม "ล็อกตั้งต้นที่ระดับไหน" ไม่ใช่ "ห้ามรวม" อยากห้ามจริงใช้ `LOCK_ESCALATION = DISABLE` ระดับตาราง (หัวข้อ 4)
+
+> อ้างอิงรันจริง SQL Server 2025 RTM-GDR (17.0.1165.4), DB `adventureworks1` บนเซิร์ฟเวอร์ห้องแล็บ, 2026-12-23 · หมายเหตุเชื่อม Section 5.3: บน DB นี้เปิด **Optimized Locking** อยู่ ทำให้ `UPDATE` 12,000 แถวแบบไม่มี hint ไม่ escalate เลย (เหลือ `PAGE IX + OBJECT IX + TID lock` — row X ถูกปล่อยท้าย statement ตาม LAQ) ดังนั้นเดโม escalation คลาสสิกต้องรันบน DB ที่ปิด Optimized Locking (VM) ส่วนเดโมอ่านแบบ `REPEATABLE READ` ด้านบนใช้ได้ทั้งสองสภาพแวดล้อม
+
+### 8.2 กลุ่มปรับ Isolation Level
+
+| Hint | ทำอะไร | เคสที่ควร / ไม่ควร |
+|:-----|:--------|:--------------------|
+| `NOLOCK` / `READUNCOMMITTED` | อ่านโดยไม่ขอ S lock + เห็นข้อมูล uncommitted (เท่ากับ READ UNCOMMITTED เฉพาะตารางนี้) | ✅ ตัวเลขประมาณที่ tolerate ได้ (dashboard หยาบ) ❌ รายงานการเงิน — เสี่ยง dirty read + **allocation scan anomaly** (อ่านซ้ำ/ข้ามแถวระหว่าง page split) |
+| `READCOMMITTED` / `READCOMMITTEDLOCK` | บังคับ READ COMMITTED แบบ pessimistic (ข้าม RCSI) — **สองชื่อ พฤติกรรมเดียวกัน** | ✅ สอน/จำลองอาการ, เคสต้องการค่า "commit ล่าสุดแบบล็อก" ❌ ใช้ทิ้ง ๆ ทั่ว app — blocking กลับมา |
+| `REPEATABLE READ` | ถือ S lock จนจบ tran เฉพาะตารางนี้ — อ่านซ้ำได้ค่าเดิม (เท่ากับ SET LEVEL แต่ผูกกับตารางที่แปะ ไม่กระทบตารางอื่นใน query) | ✅ อ่านแถวซ้ำต้องได้ค่าตรงกัน ❌ tran ยาวใน app — writer โดนบล็อกจนหมด |
+| `SERIALIZABLE` / `HOLDLOCK` | ถือ S + **Key-Range Lock** (หัวข้อ 5) จนจบ tran — `HOLDLOCK` คือ **alias ชื่อเก่า พฤติกรรมเดียวกัน** | ✅ กัน phantom เฉพาะ query รายงาน ❌ ใช้แพร่วง — range lock ครอบทั้งช่วงและ blocking เดือด |
 | `READPAST` | ข้ามแถวที่ถูกล็อกไปเลย | ✅ queue worker หลายตัวดึงงานแข่งกัน ❌ รายงานที่ต้องครบทุกแถว |
+
+> **Hint stacking — วางหลายตัวต่อกันได้:** คนละกลุ่มมาประกอบกันได้ตามปกติ เช่น เดโม queue ด้านล่างใช้ `WITH (READPAST, READCOMMITTEDLOCK)` — ตัวหลังดึง query กลับฝั่ง pessimistic (ข้าม RCSI) แล้วตัวแรกตัดแถวที่ถูกล็อกทิ้ง ส่วนคู่ที่ขัดกันภายในกลุ่มเดียวกัน เช่น `WITH (NOLOCK, HOLDLOCK)` (อ่านหลวมสุดพร้อมเข้มสุดในคำสั่งเดียว) engine ปัดทิ้งทันที — รันจริงได้ **`Msg 1047: Conflicting locking hints specified.`** (Level 16)
+
+> [!WARNING]
+> บน DB ที่เปิด **Optimized Locking** (เซิร์ฟเวอร์แล็บของหลักสูตร — ลงลึกใน Section 5.3) พฤติกรรมของ `READPAST` ต่างจากตำรา: คู่ `READPAST + READCOMMITTEDLOCK` **ไม่ข้ามแถวให้** (อ่านผ่าน version store ไม่เจอ lock ให้ข้าม) — ต้องคู่กับ `REPEATABLE READ` หรือ `UPDLOCK` ซึ่งถือ lock จนจบ tran จึง skip ได้จริง และ `UPDATE` ที่จบ statement ไปแล้วไม่ทิ้ง `KEY X` ให้ข้ามเลย (เหลือ TID lock ซึ่งกันแต่ writer) — พิสูจน์รันจริง 2026-12-23: `READPAST + REPEATABLE READ` ข้ามได้ **11,999 จาก 12,000 แถว** ขณะที่ `READPAST + READCOMMITTEDLOCK` ยังเห็นครบ 12,000
 
 ### เดโม READPAST — หัวใจของระบบ queue
 
@@ -499,7 +559,9 @@ USE AdventureWorks;
 DROP TABLE IF EXISTS dbo.DemoQueue;
 ```
 
-**ผลที่ได้ (รันจริง):** SELECT แรกเห็น 3 แถว (แถว 1 คือค่าเก่า — RCSI) แต่ SELECT ที่สองเห็นแค่แถว 2, 3 — **ข้ามแถวที่กำลังถูกประมวลผลไปเลย** นี่คือแบบแผนมาตรฐานของ job queue ที่มี worker หลายตัวแย่งงานโดยไม่ต้องรอกัน
+**ผลที่ได้ (รันจริง):** SELECT แรกเห็น 3 แถว (แถว 1 คือค่าเก่า — RCSI) แต่ SELECT ที่สองเห็นแค่แถว 2, 3 — **ข้ามแถวที่กำลังถูกประมวลผลไปเลย** นี่คือแบบแผนมาตรฐานของ job queue ที่มี worker หลายตัวแย่งงานโดยไม่ต้องรอกัน (เดโมคลาสสิก — ต้องรันบน DB ที่ยังไม่เปิด Optimized Locking ตามหมายเหตุด้านล่าง)
+
+> บนเซิร์ฟเวอร์แล็บที่**เปิด Optimized Locking** เดโมนี้ไม่เห็นผลตรงตำรา: UPDATE ที่จบ statement แล้วไม่ทิ้ง `KEY X` (เหลือ TID lock ที่กันแต่ writer) Session B จึงเห็นครบ 3 แถวทั้งสองคำสั่ง และคู่ `READPAST + READCOMMITTEDLOCK` ไม่ skip — ทางเลือกบน DB แบบนั้น: ให้ Session A ถือ lock ผ่าน hint `WITH (XLOCK)` แล้ว Session B อ่านด้วย `WITH (READPAST, REPEATABLE READ)` จะเห็นการข้ามแถวจริง (ยืนยันรันจริง 2026-12-23: อ่าน 12,000 แถวได้ 11,999) — หรือรันเดโมคลาสสิกบน VM ที่ปิด Optimized Locking
 
 ---
 
@@ -529,7 +591,7 @@ WHERE name IN ('max degree of parallelism', 'cost threshold for parallelism');
 3. **Escalation แลก memory กับ concurrency** — เกณฑ์ "5,000" เป็นค่าประมาณ (พิสูจน์แล้ว 6,000 แถวยังไม่ escalate บน build นี้ 10,000 escalate) ปิด/เลี่ยงได้ที่ระดับตาราง
 4. **SERIALIZABLE ใช้ Key-Range** ล็อก "ช่อง" ไม่ใช่แถว; **Deadlock** ต้องมีวงจร — lock monitor ยิง victim (1205) และเราอ่านกราฟจาก `system_health` event_file ได้ทันที
 5. **Latch/Spinlock คือชั้นที่ต่ำกว่า** — รอสั้น ๆ ไม่เกี่ยวกับ transaction ป่วยแล้วเห็นเป็น CPU สูงไร้ throughput
-6. **Hints** (`NOLOCK`, `READPAST`, `UPDLOCK`) คือเครื่องมือฉุกเฉินที่ต้องเข้าใจกลไกก่อนใช้
+6. **Hints มีสองกลุ่ม** — ปรับ lock mode (`ROWLOCK` บังคับล็อกระดับแถว*แต่ไม่กัน escalation* — พิสูจน์แล้ว, `UPDLOCK`/`XLOCK` ประกาศ mode, `TABLOCK`/`TABLOCKX`/`PAGLOCK` ตั้ง granularity เอง) และปรับ isolation เฉพาะตาราง (`NOLOCK`…`READPAST`, `HOLDLOCK` = alias ของ `SERIALIZABLE`) — เครื่องมือฉุกเฉินที่ต้องเข้าใจกลไกก่อนใช้ วางขัดกันในกลุ่มเดียวกันไม่ได้ (Msg 1047) และบน Optimized Locking คู่ READPAST ต้องเลือกให้ถูก
 
 ### ตรวจความเข้าใจ
 
@@ -541,6 +603,7 @@ WHERE name IN ('max degree of parallelism', 'cost threshold for parallelism');
 6. Session A ถือ X ค้างแล้ว Session B ส่ง `ALTER TABLE` — B จะได้ wait type อะไร และจะเกิดอะไรขึ้นกับ B ถ้า A ยังไม่ commit อีกนาน (สองทาง: มี/ไม่มี `SET LOCK_TIMEOUT`)?
 7. Deadlock victim ถูกเลือกอย่างไร และ app ฝั่ง victim ต้องมีระบบอะไรเสมอ?
 8. `PAGEIOLATCH_SH` กับ `PAGELATCH_EX` ต่างกันตรงไหน และป่วยแบบไหนถึงแก้ด้วย storage แบบไหนถึงแก้ด้วย design?
+9. `UPDATE ... WITH (ROWLOCK)` ทำให้ `sys.dm_tran_locks` ต่างจากเดิมอย่างไร และเพราะอะไร hint ตัวนี้จึงไม่ใช่ "คำสั่งห้าม escalate 100%"? ในเมื่อ SET TRANSACTION ISOLATION LEVEL ปรับได้ทั้ง session แล้ว เมื่อไรจึงควรใช้ hint `REPEATABLE READ`/`HOLDLOCK` แทน?
 
 **➡ ถัดไป:** [5.3 ADR & Optimized Locking (SQL Server 2025)](../03_ADR_Optimized_Locking_2025/README.md)
 
