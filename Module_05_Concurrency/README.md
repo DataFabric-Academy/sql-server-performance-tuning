@@ -32,7 +32,7 @@ Concurrency คือความสามารถของระบบฐา�
 
 ## 🧪 Labs
 
-คู่มือปฏิบัติแบบ Instruction + Code block: [Labs/README.md](Labs/README.md) — สคริปต์ประกอบอยู่ใน `Sections/*/Scripts/` ตามหัวข้อ (Blocking Chain, Deadlock + XEvents, Snapshot Isolation, Optimized Locking)
+คู่มือปฏิบัติแบบ Instruction + Code block: [Labs/README.md](Labs/README.md) — สคริปต์ประกอบอยู่ใน `Sections/*/Scripts/` ตามหัวข้อ (Blocking Chain, Deadlock + XEvents, Snapshot Isolation, Optimized Locking, คู่สคริปต์อาการเสีย 3 แบบ Dirty/Non-repeatable/Phantom + Isolation Walkthrough)
 
 ---
 

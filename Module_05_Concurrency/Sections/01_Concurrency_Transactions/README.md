@@ -30,7 +30,7 @@ Concurrency = Consistency (ความถูกต้อง)  ⟷  Performance 
 3. **Isolation Levels** — บันไดกติกาที่เลือกจะกันอาการไหน
 4. **RCSI** — ทางแก้ยุคใหม่ที่ใช้ Row Versioning แทนการให้รอ lock ซึ่งเป็นหัวใจของ Section ที่ 3 ด้วย
 
-> **เดโมของ Section นี้** ทดสอบแล้วบน SQL Server 2025 (17.0.1135.8), DB `AdventureWorks` ที่**เปิด RCSI อยู่แล้ว** — ซึ่งเป็นสถานะที่น่าสอนมาก: อาการ blocking แบบคลาสสิกจะ "ไม่เกิดกับ SELECT ปกติ" แล้ว เราต้องจำลองพฤติกรรมเก่าด้วย hint `WITH (READCOMMITTEDLOCK)` จึงจะเห็นเหตุการณ์ตรงตำรา (แล็บคู่ section นี้: [Labs — Exercise 1 & 3](../../Labs/README.md), สคริปต์ที่เกี่ยว: `Scripts/01_Blocking_SessionA.sql`, `02_Blocking_SessionB.sql`, `07_Snapshot_Isolation.sql`)
+> **เดโมของ Section นี้** ทดสอบแล้วบน SQL Server 2025 (17.0.1135.8), DB `AdventureWorks` ที่**เปิด RCSI อยู่แล้ว** — ซึ่งเป็นสถานะที่น่าสอนมาก: อาการ blocking แบบคลาสสิกจะ "ไม่เกิดกับ SELECT ปกติ" แล้ว เราต้องจำลองพฤติกรรมเก่าด้วย hint `WITH (READCOMMITTEDLOCK)` จึงจะเห็นเหตุการณ์ตรงตำรา (แล็บคู่ section นี้: [Labs — Exercise 1, 3 & 5](../../Labs/README.md), สคริปต์ที่เกี่ยว: `Scripts/01_Blocking_SessionA.sql`, `02_Blocking_SessionB.sql`, `07_Snapshot_Isolation.sql` และคู่สคริปต์ทดสอบอาการเสีย `Scripts/10_DirtyRead_SessionA.sql` ถึง `15_PhantomRead_SessionB.sql` + เวิร์กช็อป `16_IsolationLevels_Walkthrough.sql` — เดโมทั้งหมดใช้แถว `Production.Product` ProductID = 514 และตาราง scratch ที่สคริปต์สร้าง/เก็บเอง จบเดโมข้อมูลกลับค่าเดิมเสมอ)
 
 ---
 
@@ -243,6 +243,52 @@ UPDATE Production.Product SET ListPrice = 150.00 WHERE ProductID = 514;  -- จ�
 
 **ผลที่ได้ (รันจริง):** Session A อ่านสองรอบได้ค่า `133.34` เท่ากัน (repeatable จริง) ส่วน Session B ติด `Msg 1222` ภายใน 3 วิ — **trade-off ชัดเจน**: กัน non-repeatable read ได้ แต่แลกกับ writer ต้องรอ นี่คือเหตุผลที่ระบบ OLTP ส่วนใหญ่เลือก RCSI แล้วจัดการ "ความนิ่ง" ที่ application เอง (เช่น optimistic concurrency ด้วย `rowversion` คอลัมน์)
 
+> คู่เดโมข้างต้นมีไฟล์พร้อมรัน: `Scripts/10_DirtyRead_SessionA.sql` + `11_DirtyRead_SessionB.sql` และ `Scripts/12_NonRepeatableRead_SessionA.sql` + `13_NonRepeatableRead_SessionB.sql` — รันทีละ STEP ตาม PRINT นำทางในไฟล์
+
+### เดโม 3: Phantom Read — อาการเดียวที่ REPEATABLE READ ยังกันไม่ได้
+
+สามเหมือนสองข้อแรก: REPEATABLE READ ถือ S lock เฉพาะ**แถวที่อ่านแล้ว** แต่ไม่ได้ล็อก "ช่วง" ที่แถวใหม่จะหลุดเข้ามา — แถวที่ถูก INSERT คั่นกลางจึงหลุดเข้าผลลัพธ์รอบที่สองได้ (ไฟล์พร้อมรัน: `Scripts/14_PhantomRead_SessionA.sql` + `15_PhantomRead_SessionB.sql`)
+
+```sql
+-- Session A — ตาราง scratch เดโม (seed ให้มี 3 แถวที่ราคา >= 100)
+USE AdventureWorks;
+CREATE TABLE dbo.DemoPhantomProducts (
+    ProductID   INT IDENTITY PRIMARY KEY,
+    ProductName NVARCHAR(50) NOT NULL,
+    ListPrice   MONEY NOT NULL
+);
+INSERT dbo.DemoPhantomProducts (ProductName, ListPrice) VALUES
+    (N'Demo Road Frame', 539.99), (N'Demo Touring Pedal', 80.99),
+    (N'Demo HL Crankset', 179.99), (N'Demo Water Bottle', 4.99),
+    (N'Demo Race Helmet', 129.99);
+
+-- Part 1: REPEATABLE READ — นับซ้ำใน tran เดียว
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+BEGIN TRANSACTION;
+    SELECT COUNT(*) AS PriceyCount FROM dbo.DemoPhantomProducts WHERE ListPrice >= 100;  -- 3
+    WAITFOR DELAY '00:00:06';   -- ช่วงนี้ให้ Session B INSERT
+    SELECT COUNT(*) AS PriceyCount FROM dbo.DemoPhantomProducts WHERE ListPrice >= 100;  -- 4 <- phantom!
+COMMIT TRANSACTION;
+
+-- Part 2: SERIALIZABLE — คราวนี้ถือ Key-Range Lock คลุมช่วงราคาทั้งเงื่อนไข (ลงลึกใน Section 5.2)
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+BEGIN TRANSACTION;
+    SELECT COUNT(*) AS PriceyCount FROM dbo.DemoPhantomProducts WHERE ListPrice >= 100;  -- 4
+    WAITFOR DELAY '00:00:08';   -- ช่วงนี้ Session B INSERT จะถูก key-range lock ขวาง
+    SELECT COUNT(*) AS PriceyCount FROM dbo.DemoPhantomProducts WHERE ListPrice >= 100;  -- ยัง 4
+COMMIT TRANSACTION;
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+```
+
+```sql
+-- Session B — รันตามจังหวะของ Session A (SET LOCK_TIMEOUT 3000 ก่อนเสมอ)
+INSERT dbo.DemoPhantomProducts (ProductName, ListPrice) VALUES (N'Demo Safety Goggles', 149.00);  -- Part 1: ผ่านทันที
+INSERT dbo.DemoPhantomProducts (ProductName, ListPrice) VALUES (N'Demo Gift Set', 199.00);        -- Part 2: ค้าง 3 วิ แล้ว Msg 1222
+-- หลัง Session A COMMIT: รัน INSERT บรรทัด Gift Set ซ้ำ → ผ่านปกติ แล้ว DROP TABLE dbo.DemoPhantomProducts เก็บตาราง
+```
+
+**ผลที่คาดหวัง:** Part 1 นับได้ `3 → 4` (phantom เกิดจริงแม้ REPEATABLE READ) ส่วน Part 2 คงเดิม `4 → 4` เพราะ key-range lock ของ SERIALIZABLE ขวาง INSERT — ฝั่ง B ติด `Msg 1222` (wait `LCK_M_X` รอ range lock) ภายใน 3 วิ พฤติกรรมรอ lock/timeout ตรงกับที่เดโม 1–2 ยืนยันไว้แล้ว ส่วนตัวเลขการนับต้องรันเช็คบน VM จริงก่อนขึ้นห้อง (ติดไว้ใน sign-off)
+
 ---
 
 ## 5. จับอาการด้วย DMV — มุมมองของผู้วินิจฉัย
@@ -328,6 +374,7 @@ ORDER BY last_request_start_time;
 4. Session ไหนคือ "head blocker" และจะระบุมันได้จาก DMV ตัวใด (ชื่อคอลัมน์อะไร)?
 5. แอปรายงานว่าระบบค้างเป็นพัก ๆ แต่ `sys.dm_os_wait_stats` เห็น `LCK_M_X` สูงสุด — เราจะใช้ query ไหนจาก Section นี้หา "รายชื่อผู้ต้องสงสัย" ได้ทันที?
 6. เพราะอะไร `NOLOCK` อาจทำให้รายงานแสดงตัวเลขที่ "ไม่เคยมีอยู่จริง"?
+7. REPEATABLE READ กัน phantom read ไม่ได้เพราะอะไร (S lock ครอบคลุมแค่ไหน) — แล้ว SERIALIZABLE ปิดทางนี้ด้วยกลไกอะไร?
 
 **➡ ถัดไป:** [5.2 Locking Internals — กลไก Lock ข้างใน](../02_Locking_Internals/README.md)
 

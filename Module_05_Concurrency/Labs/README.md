@@ -1,7 +1,7 @@
 # Lab 5: Blocking, Deadlocks & Isolation Levels (บทที่ 5)
 
 > **ที่มา**: ปรับปรุงจากห้องปฏิบัติการต้นแบบ **Lab05** (Isolation/Blocking/Deadlock) + [Microsoft Learn — Transaction locking and row versioning guide](https://learn.microsoft.com/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide) + [Optimized locking (2025)](https://learn.microsoft.com/sql/relational-databases/performance/optimized-locking)
-> รูปแบบ: **Instruction + Code block** — ใช้ SSMS 3 หน้าต่าง (Session A, B, C)
+> รูปแบบ: **Instruction + Code block** — ใช้ SSMS 3 หน้าต่าง (Session A, B, C) ยกเว้น Exercise 5 ที่ใช้ 2 หน้าต่าง (Session A/B ตามคู่สคริปต์)
 
 ## Prerequisites
 
@@ -18,6 +18,7 @@
 2. จำลอง Deadlock และอ่าน Deadlock Graph จาก `system_health`
 3. เทียบผลกระทบ isolation levels (RCSI / Snapshot)
 4. (2025) เปิด Optimized Locking แล้วสังเกตความต่างของ lock/waits
+5. ซ้อมอาการเสีย 3 แบบ (Dirty / Non-repeatable / Phantom Read) ด้วยคู่สคริปต์ 2 หน้าต่าง และทบทวนบันได isolation levels จาก walkthrough
 
 ---
 
@@ -225,6 +226,36 @@ ALTER DATABASE AdventureWorks2025 SET OPTIMIZED_LOCKING = OFF;
 
 **Expected:** ครบทั้ง 3 Step — Step 1: บน 17.x guard ผ่านเงียบ ๆ, `ALTER` สำเร็จ และ query คืน `is_optimized_locking_on = 1` (บนรุ่นเก่ากว่า 17: error 51000 พร้อมข้อความบอกทางเลือก) · Step 2: `sys.dm_tran_locks` ไม่มี row/page X lock ค้างของ Session A ขณะ tran เปิดอยู่ — เหลือแถว resource_type = `TRANSACTION ID` (TID lock) · Step 3: `ALTER ... OFF` สำเร็จ กลับสู่สถานะเดิม
 > อ้างอิงรันจริง SQL Server 2025 RTM (17.0.1000.7), 2026-10-01: เปิด ADR + OPTIMIZED_LOCKING สำเร็จ (`is_accelerated_database_recovery_on = 1, is_optimized_locking_on = 1`) และ revert กลับ 0 สะอาด — syntax guard `IF … THROW` ทดสอบแล้วผ่าน; หมายเหตุ: DB บน VM ทดสอบชื่อ `AdventureWorks` (แทนชื่อตามสภาพแวดล้อม) และ Step 2 ตรวจจริงด้วย pattern เดียวกับ Exercise 1 ของแล็บนี้ (สร้าง blocking คู่แล้วอ่าน `sys.dm_tran_locks`)
+
+---
+
+## Exercise 5: อาการเสีย 3 แบบ — Dirty / Non-repeatable / Phantom Read (คู่สคริปต์ 2 หน้าต่าง)
+
+> ซ้อมพื้นฐานจาก [Section 5.1](../Sections/01_Concurrency_Transactions/README.md) — สคริปต์อยู่ที่ `Sections/01_Concurrency_Transactions/Scripts/` (ไฟล์ 10–15) ใช้แถวเดโม `Production.Product` ProductID = 514 และตาราง scratch ที่สคริปต์สร้าง/เก็บเอง — จบเดโมข้อมูลกลับค่าเดิมเสมอ รันทีละ STEP ตาม PRINT นำทางในไฟล์
+
+### Step 1 — Dirty Read: `10_DirtyRead_SessionA.sql` + `11_DirtyRead_SessionB.sql`
+
+รัน Session A (หน้าต่าง 1) แล้วรีบรัน Session B STEP 1–3 ระหว่างที่ A ค้าง `WAITFOR` 15 วินาที
+
+✅ **สังเกต**: STEP 1 (READ UNCOMMITTED) เห็น `123.45` ทันที — แต่ A จบด้วย ROLLBACK ค่านี้จึง "ไม่เคยมีอยู่จริง" · STEP 2 (READ COMMITTED บน RCSI) เห็น `133.34` ทันที · STEP 3 (`WITH (READCOMMITTEDLOCK)`) ค้าง 3 วิ แล้ว `Msg 1222` (wait `LCK_M_S`)
+
+### Step 2 — Non-repeatable Read: `12_NonRepeatableRead_SessionA.sql` + `13_NonRepeatableRead_SessionB.sql`
+
+สลับกัน 2 รอบ: Part 1 (READ COMMITTED/RCSI) → B update `150.00` แทรกคั่น, Part 2 (REPEATABLE READ) → B update ซ้ำโดน block (จังหวะ STEP 1b / STEP 3 ที่ B คืนค่า อย่าลืมรัน ไม่งั้นเดโมรอบหน้าค่าเพี้ยน)
+
+✅ **สังเกต**: Part 1 อ่านแถวเดิมได้ `133.34 → 150.00` (RCSI กันไม่ได้ — consistency ระดับ statement) · Part 2 อ่านได้ค่าเดิมเสมอ และ B ติด `Msg 1222` (wait `LCK_M_X`)
+
+### Step 3 — Phantom Read: `14_PhantomRead_SessionA.sql` + `15_PhantomRead_SessionB.sql`
+
+Part 1 (REPEATABLE READ) นับแถวราคา >= 100 สองรอบ → B INSERT แถวราคา 149.00 แทรกคั่น; Part 2 (SERIALIZABLE) นับซ้ำ → B INSERT ราคา 199.00 โดน block (จบแล้วรัน Cleanup `DROP TABLE` ท้ายไฟล์ A)
+
+✅ **สังเกต**: Part 1 นับได้ `3 → 4` — แถว "ผี" หลุดเข้าผลลัพธ์เดิมแม้ REPEATABLE READ · Part 2 นับคงเดิม `4 → 4` เพราะ **Key-Range Lock** ขวาง INSERT (B ติด `Msg 1222`)
+
+### Step 4 — ทบทวนบันได isolation levels: `16_IsolationLevels_Walkthrough.sql`
+
+เวิร์กช็อป session เดียว: `DBCC USEROPTIONS` เช็คกติกาปัจจุบัน (บน RCSI จะอ่าน "read committed snapshot") → สลับระดับแล้วยืนยัน → เทมเพลต transaction ปลอดภัย (`SET XACT_ABORT ON` + TRY/CATCH + hint `WITH (SERIALIZABLE)` เฉพาะ statement ที่ต้องการ)
+
+✅ **สังเกต**: hint ต่อท้ายตารางได้ key-range protection เฉพาะ statement นั้น โดยไม่ต้องเปลี่ยน isolation level ทั้ง session
 
 ---
 
