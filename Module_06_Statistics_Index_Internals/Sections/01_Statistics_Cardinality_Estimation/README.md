@@ -503,7 +503,7 @@ GO
 
 - query กรองด้วย **ค่าคงที่เดิมเสมอ** เช่น `WHERE Status = 'OPEN'`, `WHERE SellEndDate IS NOT NULL`
 - subset นั้น **เล็กมากเมื่อเทียบทั้งตาราง** — histogram 200 ช่วงของทั้งตารางอาจ "ไม่เห็น" subset เลย (สุ่มไม่โดน) แล้วเดาด้วย density จนหลุดเป็นหมื่นเป็นแสน
-- คู่กับ **Filtered Index** (Section 6.2) — optimizer ต้องมี filtered statistics ที่ match กับ filter จึงประมาณจำนวนแถวของ filtered index ได้และกล้าเลือกมัน
+- คู่กับ **Filtered Index** (Section 6.2) — optimizer ต้องมี filtered statistics ที่ match กับ filter จึงประมาณจำนวนแถวของ filtered index ได้และกล้าเลือกมัน — **ข้อดีคือการสร้าง Filtered Index จะสร้าง filtered statistics ให้อัตโนมัติ** บน key columns ของ index (ชื่อเดียวกับ index, filter เดียวกัน, FULLSCAN เฉพาะ subset จึงแทบไม่มีต้นทุน) — คำสั่ง `CREATE STATISTICS ... WHERE` เหลือไว้สำหรับ subset ที่ต้องการสถิติแต่**ไม่ต้องการ index เพิ่ม** เช่น คอลัมน์อื่นที่ไม่ใช่ key ของ index ใด
 
 ```sql
 USE AdventureWorks;
@@ -555,6 +555,8 @@ GO
 **ผลที่คาดหวัง:** ก่อนสร้าง filtered stats — (ก) Legacy CE เดา **1 แถว** สำหรับค่าที่ไม่อยู่ใน histogram (พฤติกรรมเดียวกับที่พิสูจน์ในหัวข้อ 5.1) ทั้งที่จริง 50; (ข) New CE บน build ใหม่อาจได้ ~50 จาก heuristic "แถวที่เพี้ยนล่าสุด" ซึ่งบังเอิญตรง — เคสจริงที่โหดกว่านี้คือ subset มีมาก่อนแล้วโตภายหลัง (เช่นเคสแล็บ Ex3: estimated 223.83 vs actual 50,000) หลังสร้าง `st_Status_Open` — **ทั้งสอง CE ได้ EstimatedRows = 50 ตรงเป๊ะ** เพราะ histogram ของ filtered stats มี OPEN อยู่จริง ไม่ต้องพึ่ง heuristic และ `sys.stats.filter_definition` แสดง `([Status]='OPEN')` (ผลรันจริงติดไว้ด้านล่าง)
 
 > อ้างอิงรันจริง SQL Server 2025 RTM-GDR (17.0.1165.4), DB `adventureworks5` บนเซิร์ฟเวอร์ห้องแล็บ, 2026-12-23 (ตารางเดโม 59,220 CLOSED + 50 OPEN): ก่อนสร้าง filtered stats — Legacy CE (`USE HINT('FORCE_LEGACY_CARDINALITY_ESTIMATION')`) ประมาณ **1 แถว**, New CE ประมาณ 50 (heuristic จากแถวที่เพิ่งถูกแก้ — ตรงเป็นบังเอิญเพราะ insert ครั้งเดียว 50 แถวก่อน compile) · หลังสร้าง `st_Status_Open WHERE Status = 'OPEN' WITH FULLSCAN` — Legacy CE ประมาณ **50 ตรงเป๊ะ** บน hint เดิม · `sys.stats.filter_definition = ([Status]='OPEN')` และ `stats_rows = 50` · cleanup สะอาด — พฤติกรรม Legacy ตรงกับที่พิสูจน์ไว้ในหัวข้อ 5.1
+
+> อ้างอิงรันจริง (ต่อ) — ยืนยันเรื่อง **filtered index สร้าง filtered statistics ให้อัตโนมัติ**: ก่อนสร้าง index มีเพียงแถว stats ของ PK; หลัง `CREATE INDEX IX_DemoFilteredStats_Open ON dbo.DemoFilteredStats (Amount) WHERE Status = 'OPEN'` — `sys.stats` มีแถวใหม่ชื่อ **เดียวกับ index** `IX_DemoFilteredStats_Open` พร้อม `filter_definition = ([Status]='OPEN')`, `rows = 50 = rows_sampled` (**FULLSCAN เฉพาะ subset**) — สร้าง index ครั้งเดียวได้ทั้ง index และสถิติคู่กันโดยไม่ต้องสั่ง CREATE STATISTICS เอง
 
 ข้อจำกัดที่ต้องยอมรับก่อนใช้:
 

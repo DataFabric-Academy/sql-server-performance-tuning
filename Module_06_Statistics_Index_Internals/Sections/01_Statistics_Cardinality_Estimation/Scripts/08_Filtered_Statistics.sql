@@ -63,14 +63,24 @@ WHERE s.object_id = OBJECT_ID('dbo.DemoFilteredStats');
 --   st_Status_Open : stats_rows = 50 (เฉพาะ subset), filter_definition = ([Status]='OPEN')
 GO
 
--- ===== PART 5: (โบนัส) คู่กับ Filtered Index — optimizer ต้องมี filtered stats จึงกล้าใช้ =====
+-- ===== PART 5: (โบนัส) คู่กับ Filtered Index — สร้าง index แล้วได้ filtered statistics อัตโนมัติ =====
 CREATE INDEX IX_DemoFilteredStats_Open ON dbo.DemoFilteredStats (Amount) WHERE Status = 'OPEN';
 GO
+
+-- ตรวจ: engine สร้าง filtered statistics ให้อัตโนมัติ ชื่อ = ชื่อ index, filter เดียวกัน, FULLSCAN เฉพาะ subset
+SELECT s.name, s.filter_definition, sp.rows AS stats_rows, sp.rows_sampled,
+       CASE WHEN sp.rows = sp.rows_sampled THEN 'FULLSCAN' ELSE 'SAMPLED' END AS scan_type
+FROM sys.stats AS s
+CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) AS sp
+WHERE s.object_id = OBJECT_ID('dbo.DemoFilteredStats');
+-- คาดหวัง: แถวใหม่ IX_DemoFilteredStats_Open — filter ([Status]='OPEN'), rows = 50 = rows_sampled
+GO
+
 SET STATISTICS PROFILE ON;
 SELECT COUNT_BIG(*) FROM dbo.DemoFilteredStats WITH (INDEX(IX_DemoFilteredStats_Open)) WHERE Status = 'OPEN' OPTION (RECOMPILE);
 SET STATISTICS PROFILE OFF;
 -- คาดหวัง: plan อ่านจาก filtered index (เล็กมาก) ด้วย estimate ที่แม่นจาก filtered statistics
---          ลอง DROP STATISTICS st_Status_Open แล้วรันซ้ำเทียบ estimate ที่เพี้ยนเพื่อเห็นความสำคัญของคู่นี้
+--          (ลอง DROP STATISTICS st_Status_Open แล้วรันซ้ำเทียบ — index ยังมี auto filtered stats ของตัวเองให้)
 GO
 
 -- ===== PART 6: CLEANUP (DROP STATISTICS ไม่รองรับ IF EXISTS — ตรวจด้วย sys.stats ก่อน) =====
