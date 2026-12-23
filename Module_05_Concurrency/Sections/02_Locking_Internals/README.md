@@ -4,14 +4,14 @@
 
 > *"Blocking เป็นเพียงอาการ ส่วนโรคจริงอยู่ที่ 'ใครถือ lock อะไร ที่ระดับไหน นานแค่ไหน' — ถอดรหัสได้ แก้ได้ทุกจุด"*
 
-> **ต้องรู้มาก่อน**: [Lock](../../../Glossary.md), [Blocking](../../../Glossary.md), [Deadlock](../../../Glossary.md), [Latch](../../../Glossary.md), [Wait Type](../../../Glossary.md), Transaction & Isolation Levels (Section [5.1](../01_Concurrency_Transactions/README.md)), หน้า Page 8 KB และ B-Tree (Module 3, 6)
+> **ต้องรู้มาก่อน**: [Lock](../../../Glossary.md), [Blocking](../../../Glossary.md), [Deadlock](../../../Glossary.md), [Latch](../../../Glossary.md), [Wait Type](../../../Glossary.md), Transaction & Isolation Levels (Section [5.1](../01_Concurrency_Transactions/README.md)), Page 8 KB และ B-Tree (Module 3, 6)
 > **Permission ที่ต้องมี**: `VIEW SERVER STATE` (เช่น `sys.dm_os_latch_stats`, `sys.dm_os_spinlock_stats`, `sys.dm_exec_requests`) และ `VIEW DATABASE STATE` (เช่น `sys.dm_tran_locks`) — เดโมที่จำลอง deadlock ต้องมีสิทธิ์สร้าง/ลบตารางใน DB ของตัวเอง
 
 ---
 
 ## ทำไมต้องลงถึง "ข้างใน" ของ Lock
 
-Section 5.1 เราเลือก "กติกา" (isolation level) — แต่ผู้บังคับใช้กติกาจริงคือ **Lock Manager** เมื่อ wait `LCK_M_*` โผล่เป็นอันดับต้นใน Wait Statistics (Module 1) คำถามที่ต้องตอบให้ได้คือ: lock นั้น **ล็อกอะไรอยู่** (แถว? หน้า? ทั้งตาราง?), **โหมดอะไร** (อ่าน เขียน เปลี่ยนโครงสร้าง?) และ **ทำไม engine ถึงเลือกล็อกในระดับนั้น** — คำตอบทั้งหมดอยู่ในหัวข้อนี้
+Section 5.1 เราเลือก "กติกา" (isolation level) — แต่ผู้บังคับใช้กติกาจริงคือ **Lock Manager** เมื่อ wait `LCK_M_*` โผล่เป็นอันดับต้นใน Wait Statistics (Module 1) คำถามที่ต้องตอบให้ได้คือ: lock นั้น **ล็อกอะไรอยู่** (row? page? ทั้งตาราง?), **โหมดอะไร** (อ่าน เขียน เปลี่ยนโครงสร้าง?) และ **ทำไม engine ถึงเลือกล็อกในระดับนั้น** — คำตอบทั้งหมดอยู่ในหัวข้อนี้
 
 เส้นทางของ Section:
 
@@ -86,7 +86,7 @@ graph TD
 |:------|:---------|:-------|:---------------------|:---------------|
 | `RID` | หนึ่งแถวใน **Heap** | ตารางไม่มี clustered index | ดีที่สุด (คนอื่นยังใช้แถวอื่นได้) | สูงสุด (หลาย lock) |
 | `KEY` | หนึ่งแถวใน **Index (B-Tree)** | ตารางมี clustered index / index ปกติ | ดี | สูง |
-| `PAGE` | หน้าข้อมูล 8 KB ทั้งหน้า | อ่าน/แก้ของเกาะกลุ่มหลายแถว | ปานกลาง | ปานกลาง |
+| `PAGE` | data page 8 KB ทั้ง page | อ่าน/แก้ของเกาะกลุ่มหลายแถว | ปานกลาง | ปานกลาง |
 | `EXTENT` | กลุ่ม 8 pages (64 KB) | กรณีพิเศษ เช่น bulk load | ค่อนข้างหยาบ | ต่ำ |
 | `HoBT` | ทั้ง Heap หรือ B-Tree หนึ่งต้น | partition-level escalation | หยาบ | ต่ำ |
 | `TABLE` (`OBJECT`) | ทั้งตาราง | ผลจาก escalation / hint `TABLOCK` | แย่สุด (คนอื่นใช้ไม่ได้) | ต่ำสุด |
@@ -98,10 +98,10 @@ graph TD
 
 ทำไม UPDATE แถวเดียวถึงไปมี `IX` ค้างบนทั้งตารางด้วย? เพราะ **Intent Lock (IS/IX)** ช่วยให้เอนจินตัดสินใจระดับหยาบได้เร็วโดยไม่ต้องไล่เช็กล็อกทุกแถว:
 
-> เมื่อ Session A ต้องการล็อก **ทั้งตาราง** (เช่น DDL) เอนจินไม่ต้องตรวจว่า "มี lock ระดับแถวค้างอยู่ไหม ทุกแถว" — มาดูที่ `OBJECT` ตัวเดียว: เจอ `IX` ติดอยู่ = มีใครกำลังล็อกแถว/หน้าอยู่ = ปฏิเสธได้ทันที
+> เมื่อ Session A ต้องการล็อก **ทั้งตาราง** (เช่น DDL) เอนจินไม่ต้องตรวจว่า "มี lock ระดับแถวค้างอยู่ไหม ทุกแถว" — มาดูที่ `OBJECT` ตัวเดียว: เจอ `IX` ติดอยู่ = มีใครกำลังล็อก row/page อยู่ = ปฏิเสธได้ทันที
 
-- `IS` (Intent Shared) = "จะล็อกแถว/หน้าด้วย S ข้างล่าง"
-- `IX` (Intent Exclusive) = "จะล็อกแถว/หน้าด้วย X ข้างล่าง"
+- `IS` (Intent Shared) = "จะล็อก row/page ด้วย S ข้างล่าง"
+- `IX` (Intent Exclusive) = "จะล็อก row/page ด้วย X ข้างล่าง"
 
 ---
 
@@ -402,7 +402,7 @@ ORDER BY Victim.wait_time DESC;
 **🏠 หอการค้าของ engine มีกุญแจสามชั้น:**
 
 - **Lock** = กุญแจห้องเก็บข้าวของ (data ของผู้ใช้) — ถือนานตลอด transaction, มองเห็นจาก T-SQL
-- **Latch** = กุญแจตู้เย็น (data page ใน buffer pool ตอนกำลังอ่าน/เขียน) — ถือแค่ "ระหว่างจัดการหน้า" เป็นมิลลิวินาทีหรือสั้นกว่า, ผูกกับ thread ไม่ใช่ transaction
+- **Latch** = กุญแจตู้เย็น (data page ใน buffer pool ตอนกำลังอ่าน/เขียน) — ถือแค่ "ระหว่างจัดการ page" เป็นมิลลิวินาทีหรือสั้นกว่า, ผูกกับ thread ไม่ใช่ transaction
 - **Spinlock** = กุญแจห้องน้ำบนรถไฟ (โครงสร้าง internal เช่น lock hash, memory clerk list) — ได้กุญแจไม่ได้ก็ **ยืนหมุนตัวรอ (spin) ด้วย CPU** ไม่นอน
 
 ทำไมต้องมีสามชั้น? เพราะการ "นอนรอแล้วปลุก" (context switch) แพง — ของที่ถือแค่เสี้ยววินาที วนรอ CPU ดีกว่านอน เอนจินจึงเลือกกลไกตามความยาวของงาน:
@@ -413,7 +413,61 @@ ORDER BY Victim.wait_time DESC;
 | 🔐 **Latch** | Page ใน buffer pool ระหว่างทำงานกับมัน | สั้น (ไม่ถึงจบ statement) | นอนรอ | `PAGELATCH_*`, `PAGEIOLATCH_*`, `LATCH_*` |
 | ⚙️ **Spinlock** | โครงสร้าง internal ของ engine | สั้นมาก (นาโน-ไมโครวินาที) | วนลูปกิน CPU | ไม่มี (แอบซ่อนใน CPU usage) |
 
-> **สับสนยอดฮิต:** `PAGEIOLATCH_EX` = รอหน้าจาก disk (เกี่ยวกับ storage — Module 2); `PAGELATCH_EX` = รอหน้าที่อยู่ใน memory แล้ว (แข่งกันที่ตัวหน้า — ปัญหา design เช่น last-page insert, tempdb allocation ยุคเก่า)
+> **สับสนยอดฮิต:** `PAGEIOLATCH_EX` = รอ page จาก disk (เกี่ยวกับ storage — Module 2); `PAGELATCH_EX` = รอ page ที่อยู่ใน memory แล้ว (แข่งกันที่ตัว page — ปัญหา design เช่น last-page insert, tempdb allocation ยุคเก่า)
+
+### Latch Modes — 5 ระดับ และตารางชนกัน (Compatibility Matrix)
+
+Latch มี **5 โหมด** เรียงจากเบาไปหนัก — โครงเดียวกับ lock (SH/UP/EX) แต่มี `KP`/`DT` เพิ่มมา เพราะ latch ปกป้องโครงสร้างใน memory ที่ต้องทั้ง "คงอยู่ไว้" และ "ทำลายได้อย่างปลอดภัย":
+
+| โหมด | ชื่อเต็ม | ใช้เมื่อ | เทียบกับ lock |
+|:-----|:---------|:---------|:---------------|
+| `KP` (Keep) | Keep | อ้างอิงโครงสร้างให้ "ยังไม่หายไปไหน" โดยไม่แตะเนื้อหา (เบาที่สุด) | ไม่มีเทียบเท่า — ประกาศว่าอย่าเพิ่งทำลาย |
+| `SH` (Shared) | Shared | อ่านเนื้อหาของโครงสร้าง | เหมือน S lock |
+| `UP` (Update) | Update | อ่านแล้วอาจแก้ แต่ยังยินดีให้คนอ่านมาร่วมได้ | เหมือน U lock |
+| `EX` (Exclusive) | Exclusive | เขียน/แก้โครงสร้าง | เหมือน X lock |
+| `DT` (Destroy) | Destroy | ก่อนปล่อย/ทำลายโครงสร้างทิ้ง | ไม่มีเทียบเท่า — ต้องโล่งสมบูรณ์ |
+
+ตารางชนกัน — ✓ = ถือพร้อมกันได้, ✗ = ต้องรอ (เกิด **collision** → กลายเป็น wait `PAGELATCH_*`):
+
+| ขอ ↓ / ถือ → | KP | SH | UP | EX | DT |
+|:--------------|:--:|:--:|:--:|:--:|:--:|
+| **KP** | ✓ | ✓ | ✓ | ✓ | ✗ |
+| **SH** | ✓ | ✓ | ✓ | ✗ | ✗ |
+| **UP** | ✓ | ✓ | ✗ | ✗ | ✗ |
+| **EX** | ✓ | ✗ | ✗ | ✗ | ✗ |
+| **DT** | ✗ | ✗ | ✗ | ✗ | ✗ |
+
+อ่านเหมือน Compatibility Matrix ของ lock (หัวข้อ 3) แต่มี 3 จุดต่าง: (1) `KP` เข้ากับทุกโหมดยกเว้น `DT` — เพราะแค่ "อยากให้โครงสร้างอยู่" ไม่ได้แตะเนื้อหา (2) `UP` ยังให้ `SH` ร่วมได้ — สแกนแบบอาจแก้ไม่กีดกันคนอ่าน ตรงกับปรัชญา U lock (3) `DT` ไม่เข้ากับใครเลยแม้แต่ `KP` — จะทำลายต้องรอให้ทุกคนถอยออกก่อน
+
+> **ศัพท์ "collision" มีสองบริบท:** ฝั่ง latch — collision คือการขอโหมดที่ตารางข้างบนบอกว่า ✗ จึงต้องรอ (กลายเป็น wait `PAGELATCH_*`/`LATCH_*`); ฝั่ง spinlock — คอลัมน์ `collisions` ใน `sys.dm_os_spinlock_stats` นับจำนวนครั้งที่ thread แย่ง spinlock เดียวกันพร้อมกันจนชน และ `spins_per_collision` ยิ่งสูงยิ่งบอกว่าแย่งหนัก — ใช้คำให้ตรงบริบทเวลาอ่าน DMV
+
+### Buffer Latches vs IO Latches — สองตระกูลที่เจอใน wait stats
+
+ทั้งคู่คือ latch ระดับ page ของ buffer pool ต่างกันที่**จังหวะชีวิตของ page**:
+
+| | Buffer Latch (`PAGELATCH_*`) | IO Latch (`PAGEIOLATCH_*`) |
+|:--|:------------------------------|:----------------------------|
+| ปกป้องจังหวะ | page **อยู่ใน memory แล้ว** — หลาย thread แตะ page เดียวกันพร้อมกัน | page **ยังไม่อยู่ใน memory** — ระหว่างโหลดจาก disk เข้า buffer pool (หรือ flush ออกจาก disk) |
+| ใครเป็นต้นเหตุ | query หลายตัวแย่ง page เดียวกัน | lazy writer/checkpoint เขียน, cold read อ่าน |
+| โหมดที่เจอบ่อย | `PAGELATCH_EX` (เขียน page เดิมซ้ำ), `PAGELATCH_SH` | `PAGEIOLATCH_SH` (รออ่านจาก disk), `PAGEIOLATCH_EX` (รอเขียนลง disk) |
+| อาการป่วยทั่วไป | **design** — last-page insert (clustered key ไล่ IDENTITY ทุกแถวแทรกปลาย page เดียวกัน), tempdb system pages (PFS/GAM/SGAM) เมื่อ temp object ถี่มาก | **storage** — latency สูง, I/O queue ยาว, buffer pool เล็กจน scan ไล่อ่านใหม่ตลอด |
+| ยาแก้ | กระจายจุดแทรก (randomize/invert key), เพิ่ม data file ของ tempdb (ยุคเก่า), In-Memory OLTP เคสสุดขั้ว | แก้ฝั่ง I/O ทั้งหมด — layout, latency, memory pressure (Module 2) ไม่ใช่แก้ที่ query |
+
+แยกหาตัวผู้กระทำจาก `wait_resource` ของ `sys.dm_exec_requests` — รูปแบบ `dbid:fileid:pageid` (เช่น `5:3:12047`) แล้วแปลงดูว่า page นั้นคือ object อะไร:
+
+```sql
+-- แปลง wait_resource "dbid:fileid:pageid" เป็นชื่อ object (ต้องใช้ VIEW DATABASE STATE ใน DB นั้น)
+SELECT OBJECT_SCHEMA_NAME(p.object_id, 5) + N'.' + OBJECT_NAME(p.object_id, 5) AS object_name,
+       bd.page_type, au.type_desc AS allocation_unit
+FROM sys.dm_os_buffer_descriptors AS bd
+JOIN sys.allocation_units AS au ON au.allocation_unit_id = bd.allocation_unit_id
+LEFT JOIN sys.partitions AS p ON p.partition_id = au.container_id
+WHERE bd.database_id = 5 AND bd.file_id = 3 AND bd.page_id = 12047;   -- ใส่ค่าจาก wait_resource
+```
+
+> อ้างอิงรันจริง SQL Server 2025 RTM-GDR (17.0.1165.4), DB `adventureworks5` บนเซิร์ฟเวอร์ห้องแล็บ, 2026-12-23: ทดสอบ cold read (`CHECKPOINT` + `DBCC DROPCLEANBUFFERS` แล้ว scan 6 ตารางรวม ~40 MB ซ้ำ 39 รอบ) — **ไม่จับ `PAGEIOLATCH_SH` สดได้เลย** เพราะ storage เร็วมาก (cold read ทั้งชุดจบใน ~1.4 วิ; รอบที่จับได้คือของ **tempdb** `wait_resource = 2:1:123` รอเพียง 3 ms จาก session อื่น) ขณะที่กิจกรรม cold read สะท้อนชัดใน `sys.dm_os_latch_stats` คลาส **BUFFER** (delta 53 waits / 29 ms) — บทเรียนตรงตำรา: `PAGEIOLATCH_*` คืออาการฝั่ง storage บน SSD เร็วจึงแทบมองไม่เห็น ส่วน query decode `wait_resource` ทดสอบแล้วใช้งานได้จริง (เช่น `9:1:8` → `sys.sysqnames`)
+
+ส่วน wait `LATCH_*` (นอกเหนือจาก `PAGE*`) คือ **non-buffer latches** — ปกป้องโครงสร้าง internal อื่น (metadata cache, allocation method ระหว่าง parallel scan ฯลฯ) ดูชื่อได้จากคอลัมน์ `latch_class` ใน `sys.dm_os_latch_stats` เช่น `ACCESS_METHODS_DATASET_PARENT` พบตอน parallel scan แย่งกัน — จัดการเหมือน latch ทั่วไป: ลด concurrency จุดนั้นหรือปรับ plan
 
 ### อ่านสถิติ Latch / Spinlock
 
