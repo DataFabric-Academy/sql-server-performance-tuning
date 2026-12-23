@@ -497,6 +497,72 @@ GO
 > [!IMPORTANT]
 > ห้ามลืม: `modification_counter` ไม่รู้เรื่อง "แถวที่ถูกลบจนเหลือ 0" และไม่รู้เรื่องความถี่ — ตารางที่แก้วันละ 10 แถวแต่เป็น "แถวรายได้วันนี้" ที่ทุก dashboard กรอง อาจสำคัญกว่าตารางที่แก้วันละล้านแบบไม่มีใครกรอง — ดู workload ประกอบเสมอ
 
+### 7.3 Filtered Statistics — สถิติเฉพาะ subset ที่ query ถามบ่อย
+
+`CREATE STATISTICS ... WHERE` สร้าง histogram ที่นับเฉพาะแถวที่ผ่าน filter predicate — เหมือนหรี่กล้องของ optimizer จาก "ทั้งตาราง" ให้จ้องเฉพาะส่วนที่ workload ถามจริง ใช้เมื่อ:
+
+- query กรองด้วย **ค่าคงที่เดิมเสมอ** เช่น `WHERE Status = 'OPEN'`, `WHERE SellEndDate IS NOT NULL`
+- subset นั้น **เล็กมากเมื่อเทียบทั้งตาราง** — histogram 200 ช่วงของทั้งตารางอาจ "ไม่เห็น" subset เลย (สุ่มไม่โดน) แล้วเดาด้วย density จนหลุดเป็นหมื่นเป็นแสน
+- คู่กับ **Filtered Index** (Section 6.2) — optimizer ต้องมี filtered statistics ที่ match กับ filter จึงประมาณจำนวนแถวของ filtered index ได้และกล้าเลือกมัน
+
+```sql
+USE AdventureWorks;
+GO
+-- ตารางเดโม: สร้างยุคที่ยังมีแต่ CLOSED (100,000 แถว) — แล้ว app เพิ่ม subset OPEN ทีหลัง
+DROP TABLE IF EXISTS dbo.DemoFilteredStats;
+CREATE TABLE dbo.DemoFilteredStats (ID INT IDENTITY PRIMARY KEY, Status NVARCHAR(10) NOT NULL, Amount MONEY);
+INSERT dbo.DemoFilteredStats (Status, Amount)
+SELECT TOP (100000) 'CLOSED', 1.0 FROM sys.all_objects AS a CROSS JOIN sys.schemas AS s;
+
+-- statistics เต็มตาราง FULLSCAN — ยุคนั้น histogram ถูกต้องสมบูรณ์ (มีแต่ CLOSED)
+CREATE STATISTICS st_Status_Full ON dbo.DemoFilteredStats (Status) WITH FULLSCAN;
+
+-- เวลาผ่านไป... app เพิ่ม subset OPEN 50 แถว (แก้น้อยกว่าเกณฑ์ auto-update ≈ 10,002 แก้ไข)
+INSERT dbo.DemoFilteredStats (Status, Amount)
+SELECT TOP (50) 'OPEN', 1.0 FROM sys.all_objects;
+GO
+
+-- คิวรีของ app — สาธิตสองแบบ (ดู EstimatedRows ใน plan: SSMS Ctrl+M หรือ STATISTICS PROFILE)
+-- (ก) ระบบเก่าที่ยังใช้ Legacy CE (compatibility level < 120 หรือ force ด้วย hint)
+SET STATISTICS PROFILE ON;
+SELECT COUNT_BIG(*) FROM dbo.DemoFilteredStats WHERE Status = 'OPEN'
+OPTION (USE HINT('FORCE_LEGACY_CARDINALITY_ESTIMATION'));
+SET STATISTICS PROFILE OFF;
+-- (ข) New CE (default ของรุ่นใหม่)
+SET STATISTICS PROFILE ON;
+SELECT COUNT_BIG(*) FROM dbo.DemoFilteredStats WHERE Status = 'OPEN';
+SET STATISTICS PROFILE OFF;
+GO
+
+-- ทางแก้: filtered statistics — อ่านครบเฉพาะ subset (FULLSCAN บน 50 แถว = เร็วมาก)
+CREATE STATISTICS st_Status_Open ON dbo.DemoFilteredStats (Status)
+    WHERE Status = 'OPEN' WITH FULLSCAN;
+GO
+
+-- ตรวจ: filter ถูกจดไว้ใน sys.stats และ stats_rows นับเฉพาะ subset
+SELECT s.name, s.filter_definition, sp.rows AS stats_rows, sp.last_updated
+FROM sys.stats AS s
+CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) AS sp
+WHERE s.object_id = OBJECT_ID('dbo.DemoFilteredStats');
+GO
+
+DROP STATISTICS dbo.DemoFilteredStats.st_Status_Open;
+DROP STATISTICS dbo.DemoFilteredStats.st_Status_Full;
+DROP TABLE IF EXISTS dbo.DemoFilteredStats;
+GO
+```
+
+**ผลที่คาดหวัง:** ก่อนสร้าง filtered stats — (ก) Legacy CE เดา **1 แถว** สำหรับค่าที่ไม่อยู่ใน histogram (พฤติกรรมเดียวกับที่พิสูจน์ในหัวข้อ 5.1) ทั้งที่จริง 50; (ข) New CE บน build ใหม่อาจได้ ~50 จาก heuristic "แถวที่เพี้ยนล่าสุด" ซึ่งบังเอิญตรง — เคสจริงที่โหดกว่านี้คือ subset มีมาก่อนแล้วโตภายหลัง (เช่นเคสแล็บ Ex3: estimated 223.83 vs actual 50,000) หลังสร้าง `st_Status_Open` — **ทั้งสอง CE ได้ EstimatedRows = 50 ตรงเป๊ะ** เพราะ histogram ของ filtered stats มี OPEN อยู่จริง ไม่ต้องพึ่ง heuristic และ `sys.stats.filter_definition` แสดง `([Status]='OPEN')` (ผลรันจริงติดไว้ด้านล่าง)
+
+> อ้างอิงรันจริง SQL Server 2025 RTM-GDR (17.0.1165.4), DB `adventureworks5` บนเซิร์ฟเวอร์ห้องแล็บ, 2026-12-23 (ตารางเดโม 59,220 CLOSED + 50 OPEN): ก่อนสร้าง filtered stats — Legacy CE (`USE HINT('FORCE_LEGACY_CARDINALITY_ESTIMATION')`) ประมาณ **1 แถว**, New CE ประมาณ 50 (heuristic จากแถวที่เพิ่งถูกแก้ — ตรงเป็นบังเอิญเพราะ insert ครั้งเดียว 50 แถวก่อน compile) · หลังสร้าง `st_Status_Open WHERE Status = 'OPEN' WITH FULLSCAN` — Legacy CE ประมาณ **50 ตรงเป๊ะ** บน hint เดิม · `sys.stats.filter_definition = ([Status]='OPEN')` และ `stats_rows = 50` · cleanup สะอาด — พฤติกรรม Legacy ตรงกับที่พิสูจน์ไว้ในหัวข้อ 5.1
+
+ข้อจำกัดที่ต้องยอมรับก่อนใช้:
+
+1. **filter รับเฉพาะ literal predicate** (ค่าตรง ๆ เช่น `'OPEN'`, `IS NOT NULL`) — ไม่รับ parameter/variable จึงเหมาะกับ query ค่าคงที่ ไม่เหมาะกับ query ที่ส่งค่าต่างกันทุกครั้ง (พวกนั้นใช้ Parameter Sniffing วิธีอื่น — Module 8)
+2. **optimizer ใช้ต่อเมื่อ predicate ของ query "อยู่ภายใต้" filter** — ถาม `Status = 'CLOSED'` จะไม่ได้ใช้ filtered stats ของ `OPEN`
+3. ครั้งแรกที่มีการแก้แถวซึ่ง "เข้า/ออก" filter จะยิง update แบบเต็มของ filtered stats เอง (แพงน้อยเพราะ subset เล็ก)
+4. สร้างได้หลายตัวต่อคอลัมน์เดียวกัน (ต่าง filter) — ระวังกองเกะ: ทุกตัวกิน cost ตอน UPDATE/DELETE — สร้างเท่าที่ workload ถามจริง และใช้ `WITH AUTO_DROP = ON` (หัวข้อ 7.1) ป้องกันตกค้างจาก deploy
+
 ---
 
 ## 8. เชื่อมโยงไปข้างหน้า — Statistics คือ input ของทุก module ถัดไป
@@ -518,7 +584,7 @@ GO
 3. Histogram แม่น "ตรง boundary" (711 → 3,090 = 3,090) แต่เพี้ยน "นอก boundary" (897 → 75.6667 vs จริง 2) — ความเพี้ยนโครงสร้างที่ต้องออกแบบ workload ให้มองข้ามไม่ได้
 4. **Legacy vs New CE** ต่างที่สมมติฐาน 4 ข้อ — พิสูจน์ด้วย ascending key: Legacy เดา 1 แถว, New เดา 500.99 (จริง 500); ปรับได้ 3 ระดับ (DB scoped config / USE HINT / Query Store Hint) และปี 2022–2025 เพิ่ม CE Feedback + Persisted stats on secondaries
 5. **Auto-update ยิงตอน compile เมื่อถึง threshold** — legacy `20%+500`, dynamic (2016+) ลดตามขนาดตาราง (~SQRT(1000×rows)), temp table 6 แถว — และ plan reuse ทำให้ "ไม่ตรวจ" ได้เป็นวัน
-6. เครื่องมือจัดการ: `UPDATE STATISTICS WITH FULLSCAN / SAMPLE n PERCENT / PERSIST_SAMPLE_PERCENT`, `AUTO_DROP` (2022+), สคริปต์ตรวจ `modification_counter` ตามสัดส่วน
+6. เครื่องมือจัดการ: `UPDATE STATISTICS WITH FULLSCAN / SAMPLE n PERCENT / PERSIST_SAMPLE_PERCENT`, `AUTO_DROP` (2022+), **Filtered Statistics** (`CREATE STATISTICS ... WHERE` — สถิติเฉพาะ subset แก้ปัญหา skew ที่ histogram 200 ช่วงมองไม่เห็น, หัวข้อ 7.3), สคริปต์ตรวจ `modification_counter` ตามสัดส่วน
 
 ### ตรวจความเข้าใจ
 

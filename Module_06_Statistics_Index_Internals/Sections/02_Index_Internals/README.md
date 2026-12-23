@@ -266,7 +266,7 @@ GO
 
 > **ระวัง:** ถ้า predicate คืนหลายพันแถว Key Lookup แบบเก่าอาจแพงกว่า scan ทั้งตาราง — covering index "ชนะเสมอ" ก็ต่อเมื่อ key ที่ seek เจาะได้คืนแถวจำนวนพอเหมาะ และ INCLUDE จำกัดไม่เกิน "คอลัมน์ที่ workload ใช้จริง" (index กว้าง = ค่าเช่าแพง — หัวข้อ 6)
 
-**Filtered Index** (ทางเลือกเสริม) — index ที่มี `WHERE` ของตัวเอง เช่น `CREATE INDEX ... ON Orders(CustomerID) WHERE Status = 'OPEN'` — เล็กลงและแม่นขึ้นสำหรับ subset ที่ถูกกรองบ่อย แลกกับข้อจำกัด (predicate ของคิวรีต้อง "อยู่ใน" filter ของ index, ไม่รองรับ parameter แบบกว้าง ๆ)
+**Filtered Index** (ทางเลือกเสริม) — index ที่มี `WHERE` ของตัวเอง เช่น `CREATE INDEX ... ON Orders(CustomerID) WHERE Status = 'OPEN'` — เล็กลงและแม่นขึ้นสำหรับ subset ที่ถูกกรองบ่อย แลกกับข้อจำกัด (predicate ของคิวรีต้อง "อยู่ใน" filter ของ index, ไม่รองรับ parameter แบบกว้าง ๆ) — และต้องมี **Filtered Statistics** คู่กัน optimizer จึงประมาณจำนวนแถวของมันได้แม่น (วิธีสร้าง: [Section 6.1 หัวข้อ 7.3](../01_Statistics_Cardinality_Estimation/README.md))
 
 ---
 

@@ -1,7 +1,7 @@
 # Quiz Bank — บทที่ 6: Statistics & Index Internals (CE, B-Tree, Covering Index, Fragmentation, Columnstore)
 
 > ครอบคลุมวัตถุประสงค์การเรียนรู้ของบทที่ 6 ตาม [Course_Guide_4Days.md](../Trainer_Docs/Course_Guide_4Days.md): Statistics (Header/Density/Histogram) & Cardinality Estimation, Heap vs Clustered/Nonclustered B-Tree, Missing/Bad/Overlapping Index และออกแบบ Index ใหม่ตาม Workload, Fragmentation/Rebuild-Reorganize และ Columnstore (Rowgroup/Segment/Deltastore/Segment Elimination/Batch Mode) — ใช้คู่กับ [Sections](README.md) และ [Labs](Labs/README.md)
-> **รูปแบบ:** ข้อ 1–10 multiple choice · ข้อ 11–15 ตอบสั้น · ข้อ 16–18 multiple choice (เชิงลึก Section 6.3/6.1) · เฉลยพร้อมคำอธิบายอยู่ท้ายไฟล์ (อย่าเลื่อนดูก่อนตอบ!)
+> **รูปแบบ:** ข้อ 1–10 multiple choice · ข้อ 11–15 ตอบสั้น · ข้อ 16–18 multiple choice (เชิงลึก Section 6.3/6.1) · ข้อ 19 ตอบสั้น (Filtered Statistics) · เฉลยพร้อมคำอธิบายอยู่ท้ายไฟล์ (อย่าเลื่อนดูก่อนตอบ!)
 
 ---
 
@@ -84,6 +84,8 @@
 - B. ตัวเลขเพี้ยนเพราะ statistics ถูกสร้างด้วย SAMPLE ไม่ใช่ FULLSCAN — รัน UPDATE STATISTICS WITH FULLSCAN แล้วทั้งสองกรณีจะแม่นเป๊ะ
 - C. 897 เพี้ยนเพราะเป็น ascending key — ปัญหาเดียวกับแถวนอก histogram ที่ New CE แก้ให้แล้ว
 - D. Optimizer อ่านค่า actual ตอน runtime แล้วแก้ plan เอง จึงไม่มีผลกระทบจริง
+
+### Q19. ตาราง 1 ล้านแถวมีแถว `Status = 'OPEN'` แค่ 50 แถว แต่ dashboard กรองค่านี้ตลอดทั้งวัน — query ได้ EstimatedRows หลายแสนทั้งที่จริง 50 — อธิบายว่า histogram 200 ช่วงทำไมจึงเดาพลาดขนาดนั้น แล้ว **Filtered Statistics** (`CREATE STATISTICS ... WHERE`) แก้ได้อย่างไร พร้อมยกข้อจำกัดสำคัญ 2 ข้อที่ต้องยอมรับก่อนใช้
 
 ---
 
@@ -179,6 +181,12 @@ insert ชุดเล็กไม่ถึงเกณฑ์บีบทัน�
 <summary><b>เฉลย Q18</b> — A</summary>
 
 Histogram จำค่าได้ "ตรง ๆ" เฉพาะ RANGE_HI_KEY (อ่าน EQ_ROWS) — ค่าที่หล่นกลางช่วงถูกประมาณด้วย average_range_rows (227 / 3 = 75.6667) ซึ่งพังเมื่อการกระจายในช่วง skew หนัก (จริงมีแค่ 2) — FULLSCAN ช่วยเรื่องความครบของ sample แต่**แก้ข้อจำกัดโครงสร้าง 200 steps ไม่ได้**; กรณี 897 ไม่ใช่ ascending key (897 อยู่ใน histogram อยู่แล้ว) และ optimizer ไม่อ่านค่า actual ตอน runtime — อ่านต่อ: [Section 6.1 หัวข้อ 3](Sections/01_Statistics_Cardinality_Estimation/README.md)
+</details>
+
+<details>
+<summary><b>เฉลย Q19</b></summary>
+
+histogram ของ statistics แบบเต็มตารางสุ่ม 1% บนตารางที่ subset กินสัดส่วนแค่ 0.005% มัก "ไม่เห็น" ค่า `'OPEN'` เลย (สุ่มไม่โดนแถวใดในกลุ่มนี้) — เมื่อ predicate ถามค่าที่ไม่อยู่ใน histogram optimizer จะเดาด้วย **density** (= 1/จำนวนค่าไม่ซ้ำ = 1/2) จึงได้ ~ครึ่งหนึ่งของตารางหลายแสนแถว ทั้งที่จริง 50 — **Filtered Statistics** (`CREATE STATISTICS ... WHERE Status = 'OPEN' WITH FULLSCAN`) อ่านครบเฉพาะ subset ทำ histogram ของมันมีแต่ OPEN (50 แถว) query ที่ filter อยู่ภายใต้เงื่อนไขนี้จึงได้ estimated ตรงเป๊ะ และทำให้ optimizer กล้าเลือก **Filtered Index** คู่กัน; ข้อจำกัด: (1) filter รับเฉพาะ literal predicate ไม่รับ parameter/variable — ใช้กับ query ที่ส่งค่าต่างกันทุกครั้งไม่ได้ (2) optimizer ใช้ต่อเมื่อ predicate ของ query อยู่ภายใต้ filter เท่านั้น (ถามค่าอื่นไม่ได้ประโยชน์) — อ่านต่อ: [Section 6.1 หัวข้อ 7.3](Sections/01_Statistics_Cardinality_Estimation/README.md)
 </details>
 
 <details>
