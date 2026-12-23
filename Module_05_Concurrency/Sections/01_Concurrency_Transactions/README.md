@@ -287,7 +287,9 @@ INSERT dbo.DemoPhantomProducts (ProductName, ListPrice) VALUES (N'Demo Gift Set'
 -- หลัง Session A COMMIT: รัน INSERT บรรทัด Gift Set ซ้ำ → ผ่านปกติ แล้ว DROP TABLE dbo.DemoPhantomProducts เก็บตาราง
 ```
 
-**ผลที่คาดหวัง:** Part 1 นับได้ `3 → 4` (phantom เกิดจริงแม้ REPEATABLE READ) ส่วน Part 2 คงเดิม `4 → 4` เพราะ key-range lock ของ SERIALIZABLE ขวาง INSERT — ฝั่ง B ติด `Msg 1222` (wait `LCK_M_X` รอ range lock) ภายใน 3 วิ พฤติกรรมรอ lock/timeout ตรงกับที่เดโม 1–2 ยืนยันไว้แล้ว ส่วนตัวเลขการนับต้องรันเช็คบน VM จริงก่อนขึ้นห้อง (ติดไว้ใน sign-off)
+**ผลที่ได้ (รันจริง):** Part 1 นับได้ `3 → 4` — phantom เกิดจริงแม้ REPEATABLE READ (`dm_tran_locks` ของ Session A มีแค่ `KEY S` ธรรมดา ไม่มี range) · Part 2 คงเดิม `4 → 4` เพราะ Session A ถือ `KEY RangeS-S` คลุมทั้งช่วง ทำให้ INSERT ของ Session B โดนบล็อกจนติด `Msg 1222` ภายใน ~3 วิ หลัง Session A COMMIT รัน INSERT ซ้ำผ่านปกติ (นับสุดท้าย = 5)
+
+> อ้างอิงรันจริง SQL Server 2025 RTM-GDR (17.0.1165.4), DB `adventureworks1` (RCSI = 1) บนเซิร์ฟเวอร์ห้องแล็บ, 2026-12-23: Part 1 — Session A ถือ `KEY S GRANT` 3 กุญแจ, INSERT ของ Session B ผ่านใน ~36 ms, นับซ้ำได้ 4 (phantom) · Part 2 — Session A ถือ `KEY RangeS-S GRANT` 7 กุญแจ, ระหว่าง B ค้างรอ `sys.dm_exec_requests` เห็น waiter → blocker พร้อม `wait_type = LCK_M_RIn_NL` ที่ `wait_resource = KEY: …(ffffffffffff)` (แถวปลายช่วง/infinity ของ range) และ `dm_tran_locks` เห็น `KEY RangeI-N WAIT` ของ B — สุดท้ายติด `Msg 1222, Level 16, State 48` ที่ 3,088 ms (LOCK_TIMEOUT 3000) · หมายเหตุสอนเสริม: INSERT ที่โดน range lock ขวางจะรอด้วย `LCK_M_RIn_NL` (Range Insert-Nil) ไม่ใช่ `LCK_M_X` — engine ต้องทดสอบการวางแถวใหม่ที่ปลายช่วงก่อน insert จริง
 
 ---
 

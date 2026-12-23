@@ -251,6 +251,8 @@ Part 1 (REPEATABLE READ) นับแถวราคา >= 100 สองรอ�
 
 ✅ **สังเกต**: Part 1 นับได้ `3 → 4` — แถว "ผี" หลุดเข้าผลลัพธ์เดิมแม้ REPEATABLE READ · Part 2 นับคงเดิม `4 → 4` เพราะ **Key-Range Lock** ขวาง INSERT (B ติด `Msg 1222`)
 
+> อ้างอิงรันจริง SQL Server 2025 RTM-GDR (17.0.1165.4), `adventureworks1` (RCSI = 1), 2026-12-23: Part 1 นับ `3 → 4` จริง (A ถือ `KEY S` ธรรมดา — INSERT ของ B ผ่าน ~36 ms) · Part 2 A ถือ `KEY RangeS-S` 7 กุญแจ, B ค้าง wait `LCK_M_RIn_NL` ที่ `KEY: …(ffffffffffff)` แล้วติด `Msg 1222, Level 16` ที่ 3,088 ms, นับคงที่ `4 → 4` · หลัง A COMMIT รัน INSERT ซ้ำผ่านและนับได้ 5 — จบด้วย DROP TABLE สะอาด (พฤติกรรม Step 1–2 ตรงกับที่ยืนยันไว้แล้วใน [Section 5.1 เดโม 1–2](../Sections/01_Concurrency_Transactions/README.md))
+
 ### Step 4 — ทบทวนบันได isolation levels: `16_IsolationLevels_Walkthrough.sql`
 
 เวิร์กช็อป session เดียว: `DBCC USEROPTIONS` เช็คกติกาปัจจุบัน (บน RCSI จะอ่าน "read committed snapshot") → สลับระดับแล้วยืนยัน → เทมเพลต transaction ปลอดภัย (`SET XACT_ABORT ON` + TRY/CATCH + hint `WITH (SERIALIZABLE)` เฉพาะ statement ที่ต้องการ)
