@@ -34,7 +34,7 @@
 ### Q5. UPDATE แถวเดียวใน clustered table ทำไม `sys.dm_tran_locks` ถึงแสดง lock หลายระดับ เช่น `DATABASE (S)`, `OBJECT (IX)`, `PAGE (IX)`, `KEY (X)`?
 - A. เพราะ engine ครุ่นคิดไม่ทัน จึงล็อกซ้ำหลายชั้นเพื่อกันพลาด
 - B. เพราะ KEY (X) คือ lock ของจริง ส่วน IX บน PAGE/OBJECT คือ Intent Lock ประกาศเจตนาให้ระดับแม่ตัดสินใจได้เร็ว
-- C. เพราะ PAGE (IX) ล็อกทั้งหน้าไว้ไม่ให้ใครแก้
+- C. เพราะ PAGE (IX) ล็อกทั้ง page ไว้ไม่ให้ใครแก้
 - D. เพราะ DATABASE (S) บังคับให้ session อื่นอ่านอย่างเดียว
 
 ### Q6. โหมด U (Update) Lock มีจุดประสงค์หลักคืออะไร?

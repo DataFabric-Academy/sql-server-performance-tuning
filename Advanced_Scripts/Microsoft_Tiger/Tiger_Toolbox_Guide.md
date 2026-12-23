@@ -28,7 +28,7 @@
 
 ### Key Scripts
 *   **usp_BJ_CheckWaitStats.sql**: สคริปต์วิเคราะห์ Wait Stats คล้ายกับของ Paul Randal แต่ได้รับการดูแลโดย Microsoft โดยตรง
-*   **Latch Contention**: สคริปต์สำหรับหาว่า "Page ไหน" ที่กำลังเกิดปัญหา `PAGELATCH_XX` (แย่งกันเขียนหน้าข้อมูลเดียวกัน)
+*   **Latch Contention**: สคริปต์สำหรับหาว่า "Page ไหน" ที่กำลังเกิดปัญหา `PAGELATCH_XX` (แย่งกันเขียน page เดียวกัน)
 
 ### วิธีการใช้งาน
 1.  เข้าไปที่ [Waits_and_Latches](https://github.com/microsoft/tigertoolbox/tree/master/Waits-and-Latches)

@@ -33,7 +33,7 @@
 | Wait Type | แปลว่ากำลังรอ... |
 |---|---|
 | `SOS_SCHEDULER_YIELD` | หมดเวลาใช้ CPU แล้วต้องต่อคิว (สัญญาณ CPU เริ่มแน่น) |
-| `PAGEIOLATCH_SH` | อ่านหน้าข้อมูลจาก**ดิสก์** (เก็บไม่พอใน RAM) |
+| `PAGEIOLATCH_SH` | อ่าน data page จาก**ดิสก์** (เก็บไม่พอใน RAM) |
 | `LCK_M_S` | รอ **lock** ที่คนอื่นถือค้าง (มี blocking) |
 | `ASYNC_NETWORK_IO` | SQL Server พร้อมส่งผลแล้ว แต่ **client รับไม่ทัน** |
 

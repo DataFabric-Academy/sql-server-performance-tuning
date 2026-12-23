@@ -2,7 +2,7 @@
 
 # 4.3 Memory Pressure Diagnostics — วินิจฉัยแรงกดดันหน่วยความจำอย่างเป็นระบบ
 
-> *"Memory pressure ไม่เคยมาคนเดียว — มันส่งตัวแทนมาเป็น PLE ที่ตก, grant ที่ต้องรอ และ plan ที่ spill หน้าเลื่อน หน้าที่ของเราคือสัมภาษณ์ตัวแทนทั้งหมด ไม่ใช่เชื่อใครตัวเดียว"*
+> *"Memory pressure ไม่เคยมาคนเดียว — มันส่งตัวแทนมาเป็น PLE ที่ตก, grant ที่ต้องรอ และ plan ที่ spill page เลื่อนไหล หน้าที่ของเราคือสัมภาษณ์ตัวแทนทั้งหมด ไม่ใช่เชื่อใครตัวเดียว"*
 
 > **ต้องรู้มาก่อน**: [Section 4.1 — Windows Memory](../01_Windows_Memory/README.md) (paging, NUMA node) และ [Section 4.2 — SQL Server Memory](../02_SQL_Server_Memory/README.md) (clerks, grants, max server memory) พร้อมสิทธิ์ `VIEW SERVER STATE`
 > ศัพท์ใหม่ดู [Glossary](../../../Glossary.md) — PLE, Memory Clerk, Buffer Pool

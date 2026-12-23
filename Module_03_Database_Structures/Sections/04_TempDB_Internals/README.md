@@ -181,11 +181,11 @@ GO
 
 ---
 
-## 4. TempDB Contention — เมื่อทุก session ชี้แผนที่หน้าเดียวกัน
+## 4. TempDB Contention — เมื่อทุก session ชี้แผนที่ page เดียวกัน
 
 ### 4.1 กลไก
 
-การสร้าง object ใหม่ทุกชิ้น (temp table ทุกใบ) ต้องแตะแผนที่ allocation ของ tempdb — PFS/GAM/SGAM — ซึ่งเป็น **page ชุดเดียวกันของทุก session** Latch คุมหน้าเหล่านี้ให้เขียนทีเดียวคนเดียว จึงเกิดการคิว:
+การสร้าง object ใหม่ทุกชิ้น (temp table ทุกใบ) ต้องแตะแผนที่ allocation ของ tempdb — PFS/GAM/SGAM — ซึ่งเป็น **page ชุดเดียวกันของทุก session** Latch คุม page เหล่านี้ให้เขียนทีเดียวคนเดียว จึงเกิดการคิว:
 
 ```
 session 1: CREATE #t ──┐
@@ -194,7 +194,7 @@ session N: CREATE #t ──┘
 ```
 
 - wait ที่เจอ: **`PAGELATCH_EX` / `PAGELATCH_UP`** (latch ใน memory — ต่างจาก `PAGEIOLATCH_*` ที่เป็นเรื่อง disk)
-- ตีความ `wait_resource` รูปแบบ `dbid:file_id:page_id` — เช่น `2:1:1` = tempdb (dbid 2) ไฟล์ 1 หน้า 1 = **PFS**; `2:1:2` = GAM, `2:1:3` = SGAM (ตำแหน่งมาตรฐานจาก Section 3.1)
+- ตีความ `wait_resource` รูปแบบ `dbid:file_id:page_id` — เช่น `2:1:1` = tempdb (dbid 2) file 1 page 1 = **PFS**; `2:1:2` = GAM, `2:1:3` = SGAM (ตำแหน่งมาตรฐานจาก Section 3.1)
 - ทางแก้ตามลำดับ: (1) ไฟล์หลายไฟล์ขนาดเท่ากัน (กระจายแผนที่ — ทำแล้วตาม Section 3.2), (2) ลดการสร้าง/ลบ temp table รัว ๆ (cache แบบ reuse, table type, ฯลฯ), (3) **Memory-Optimized TempDB Metadata** (SQL Server 2019+, opt-in) ย้าย catalog ของ temp table ลง memory ตัด latch ที่ system tables
 
 ### 4.2 อ่าน wait ที่เกี่ยว
@@ -229,7 +229,7 @@ GO
 
 ### 5.1 นิยามก่อนใช้
 
-**ADR (Accelerated Database Recovery)** = สถาปัตยกรรม recovery ใหม่ที่ใช้ **Persistent Version Store (PVS)** เก็บ version เก่าของแถวอยู่ใน database ทำให้ rollback เป็น "อ่าน version เดิมคืน" แทน "ไล่ undo log ทั้งหน้า" — ใช้ได้ตั้งแต่ SQL Server 2019 แต่ **ห้าม tempdb** มาถึง **SQL Server 2025 จึงเปิดใน tempdb ได้**
+**ADR (Accelerated Database Recovery)** = สถาปัตยกรรม recovery ใหม่ที่ใช้ **Persistent Version Store (PVS)** เก็บ version เก่าของแถวอยู่ใน database ทำให้ rollback เป็น "อ่าน version เดิมคืน" แทน "ไล่ undo log ทั้งหมด" — ใช้ได้ตั้งแต่ SQL Server 2019 แต่ **ห้าม tempdb** มาถึง **SQL Server 2025 จึงเปิดใน tempdb ได้**
 
 ประโยชน์เมื่อเปิดใน tempdb:
 
@@ -355,7 +355,7 @@ GO
 ### ตรวจความเข้าใจ
 
 1. อธิบายเหตุผลที่ tempdb ต้องมีหลาย data files ในมุมของ Allocation Maps — และเงื่อนไขใดที่ทำให้ "4 ไฟล์" ไม่พอและควรเพิ่ม?
-2. `wait_resource = '2:1:1'` หมายถึงหน้าอะไรใน database ใด ต่างจาก `'2:1:3'` อย่างไร (โยงตำแหน่งมาตรฐานจาก Section 3.1)?
+2. `wait_resource = '2:1:1'` หมายถึง page อะไรใน database ใด ต่างจาก `'2:1:3'` อย่างไร (โยงตำแหน่งมาตรฐานจาก Section 3.1)?
 3. `PAGELATCH_EX` สะสม 18,586 ครั้ง/875 ms — เป็นปัญหา tempdb contention หรือไม่ ใช้เกณฑ์ใดตัดสิน และต้องออกแบบการทดสอบอย่างไรจึงจะพิสูจน์ได้จริง?
 4. Version store ของ tempdb บวมจาก 0.2 MB เป็น 20 GB ภายในชั่วโมง — สมมติฐานแรกของคุณคืออะไร และจะยืนยันด้วย DMV/query ใด?
 5. ADR ใน tempdb (2025) ช่วยอะไรสองเรื่อง แลกกับต้นทุนอะไร และเพราะเหตุใดการเปิดจึงต้อง restart Database Engine ให้ถือเป็นงานวางแผน?

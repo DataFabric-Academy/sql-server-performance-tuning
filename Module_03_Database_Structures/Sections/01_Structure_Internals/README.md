@@ -13,12 +13,12 @@
 
 Module 2 จบลงที่คำถามว่า "I/O วัดกันอย่างไร" — โมดูลนี้จะลงไปอีกชั้น: **ข้อมูลถูกวางอยู่บนดิสก์อย่างไร และรูปแบบการวางนั้นตัดสินความเร็วของ query อย่างไร**
 
-ทุกครั้งที่คุณเห็น logical reads = 3,832 ใน execution plan นั่นคือจำนวน **Page** ที่ query ต้องแตะ — ถ้าลงไปดูในไฟล์จริง แต่ละ page หนึ่งหน้าคือ 8 KB ของไบต์จริง มีหัวจดหมาย (Page Header) มีสารบัญท้ายหน้า (Slot Array) และมี "แผนที่" ชุดหนึ่งคอยบอกว่า page ไหนของใคร ว่างหรือเต็ม การจูน performance ระดับ storage คือการจัดการให้ **query ที่ต้องการข้อมูลเดียวกัน แตะ page น้อยลง และ page ที่แตะต่อเนื่องกันมากขึ้น**
+ทุกครั้งที่คุณเห็น logical reads = 3,832 ใน execution plan นั่นคือจำนวน **Page** ที่ query ต้องแตะ — ถ้าลงไปดูในไฟล์จริง แต่ละ page คือ 8 KB ของไบต์จริง มีหัวจดหมาย (Page Header) มีสารบัญท้าย page (Slot Array) และมี "แผนที่" ชุดหนึ่งคอยบอกว่า page ไหนของใคร ว่างหรือเต็ม การจูน performance ระดับ storage คือการจัดการให้ **query ที่ต้องการข้อมูลเดียวกัน แตะ page น้อยลง และ page ที่แตะต่อเนื่องกันมากขึ้น**
 
 เส้นทางของ Section:
 
 1. **ลำดับชั้นการจัดเก็บ** — Filegroup → Data File → Extent → Page (โครงทั้งโมดูลแขวนอยู่บนนี้)
-2. **กายวิภาคของ Page หนึ่งหน้า** — Header / Data / Slot Array / Page Types
+2. **กายวิภาคของหนึ่ง Page** — Header / Data / Slot Array / Page Types
 3. **Allocation Maps** — PFS, GAM, SGAM, IAM แผนที่ 4 ใบที่ engine ใช้หาที่วางของ
 4. **Mixed vs Uniform Extent** — พฤติกรรมจริงบน SQL Server 2025 (ทดสอบให้เห็นต่อหน้า)
 5. **Row-Overflow และ LOB** — เมื่อแถวใหญ่กว่าหนึ่ง page ข้อมูลไปอยู่ที่ไหน
@@ -49,7 +49,7 @@ Database (AdventureWorks)
 
 | หน่วย | ขนาด | บทบาท | เครื่องมือสังเกต |
 |:------|:-----|:-------|:----------------|
-| **Page** | **8 KB** (8,192 bytes) | หน่วย I/O และจัดเก็บเล็กที่สุด — อ่าน/เขียนทั้งหน้าเสมอ | `sys.dm_db_database_page_allocations`, DBCC PAGE |
+| **Page** | **8 KB** (8,192 bytes) | หน่วย I/O และจัดเก็บเล็กที่สุด — อ่าน/เขียนทั้ง page เสมอ | `sys.dm_db_database_page_allocations`, DBCC PAGE |
 | **Extent** | 64 KB (8 pages ต่อเนื่อง) | หน่วย **จัดสรรพื้นที่** (allocation) — engine ให้พื้นที่เป็นก้อน extent | read-ahead อ่านทีละ extent (Module 2) |
 | **Data File** | ตาม design | ที่ตั้งจริงของ extents; `.mdf` หลัก 1 ไฟล์ + `.ndf` เสริมได้ | `sys.database_files`, `sys.master_files` |
 | **Filegroup** | — | หน่วยบริหาร: สั่ง "ตารางนี้อยู่ filegroup ไหน" แล้ว engine กระจายลงไฟล์ในกลุ่มด้วย proportional fill (Section 3.2) | `sys.filegroups` |
@@ -113,7 +113,7 @@ GO
 
 ---
 
-## 2. กายวิภาคของ Page หนึ่งหน้า — 8,192 Bytes แบ่งอย่างไร
+## 2. กายวิภาคของหนึ่ง Page — 8,192 Bytes แบ่งอย่างไร
 
 ```
         0               96                                                  8,192 bytes
@@ -127,12 +127,12 @@ GO
         │ m_lsn          │                                        │▓▓▓▓│              │
         │ Metadata: ObjId│                                        │▓▓▓▓│              │
         └────────────────┴────────────────────────────────────────┴────┴──────────────┘
-          ▲ ทะเบียนของหน้า   ▲ แถวโตจากหัวหน้าลงท้ายหน้า          ▲ ที่ว่าง   ▲ ชี้ offset ของแถว
+          ▲ ทะเบียนของ page   ▲ แถวโตจากหัว page ลงท้าย page          ▲ ที่ว่าง   ▲ ชี้ offset ของแถว
 ```
 
-- **Page Header (96 bytes หัวหน้า)** — ทะเบียนของหน้า: ชนิด page, จำนวนไบต์ว่าง, page ก่อน/หน้า (linked list), LSN ของ log ล่าสุดที่แตะหน้านี้, ตารางเจ้าของ
-- **Data Rows** — แถวเรียงจาก "หัวหน้าลงท้ายหน้า" — ข้อมูลเต็มพิ้นที่ว่างระหว่าง header กับ slot array
-- **Slot Array (ท้ายหน้า)** — ตาราง 2 bytes ต่อแถว ชี้ offset ของแถวแต่ละแถว — **แถวใน page ไม่จำเป็นต้องเรียงลำดับทางกายภาพ** slot array คือสิ่งที่ทำให้ logical order กับ physical order แยกกันได้
+- **Page Header (96 bytes หัว page)** — ทะเบียนของ page: ชนิด page, จำนวนไบต์ว่าง, page ก่อน/ถัดไป (linked list), LSN ของ log ล่าสุดที่แตะ page นี้, ตารางเจ้าของ
+- **Data Rows** — แถวเรียงจาก "หัว page ลงท้าย page" — ข้อมูลเต็มพิ้นที่ว่างระหว่าง header กับ slot array
+- **Slot Array (ท้าย page)** — ตาราง 2 bytes ต่อแถว ชี้ offset ของแถวแต่ละแถว — **แถวใน page ไม่จำเป็นต้องเรียงลำดับทางกายภาพ** slot array คือสิ่งที่ทำให้ logical order กับ physical order แยกกันได้
 
 Page ที่ใช้งานจริงมีหลาย "ชนิด" — ชนิดที่ต้องรู้จักในหลักสูตรนี้:
 
@@ -143,10 +143,10 @@ Page ที่ใช้งานจริงมีหลาย "ชนิด" �
 | 3 / 4 | TEXT_MIX_PAGE / TEXT_TREE_PAGE | ข้อมูล LOB (แบบแชร์ / แบบใหญ่หนึ่งเดียว) |
 | 7 | SORT_PAGE | พื้นที่ sort ชั่วคราว (index build, ฯลฯ) |
 | 8 / 9 | **GAM / SGAM** | แผนที่จัดสรร extent (หัวข้อ 3) |
-| 10 / 11 | IAM / **PFS** | แผนที่ "ของ object" / "ความเต็มของหน้า" (หัวข้อ 3) |
+| 10 / 11 | IAM / **PFS** | แผนที่ "ของ object" / "ความเต็มของ page" (หัวข้อ 3) |
 | 6 | Diff Map, 7 BCM/DCM | ติดตาม page ที่แก้ตั้งแต่ backup ล่าสุด (FULL/BULK_LOGGED) |
 
-ส่วน Page พิเศษ 3 หน้าแรกของทุก data file ให้จำติดตัว:
+ส่วน 3 Page พิเศษแรกของทุก data file ให้จำติดตัว:
 
 ```
 File ทุกไฟล์:
@@ -163,7 +163,7 @@ File ที่ 1 เท่านั้น:
 
 ## 3. Allocation Maps — แผนที่ 4 ใบที่ engine ใช้หาที่วางของ
 
-เมื่อ query ต้องการแถวจากตารางที่มี 100,000 pages — engine ห้ามไล่อ่านทุกหน้าเพื่อ "หาของ" มันต้องมีดัชนีบอกตำแหน่ง นั่นคือหน้าที่ของ Allocation Maps 4 ชนิด:
+เมื่อ query ต้องการแถวจากตารางที่มี 100,000 pages — engine ห้ามไล่อ่านทุก page เพื่อ "หาของ" มันต้องมีดัชนีบอกตำแหน่ง นั่นคือหน้าที่ของ Allocation Maps 4 ชนิด:
 
 | Map | หน้าที่ | ความละเอียด | ครอบคลุม 1 แผ่น | ตำแหน่งแผ่นแรก (file 1) |
 |:----|:--------|:------------|:----------------|:------------------------|
@@ -172,9 +172,9 @@ File ที่ 1 เท่านั้น:
 | **SGAM** (Shared GAM) page | extent ไหนเป็น **mixed** และยังมี page ว่างให้เช่า (bit 1 = ยังว่าง) | 1 bit ต่อ 1 extent | 64,000 extents (~4 GB) | **1:3** (m_type 9) |
 | **IAM** (Index Allocation Map) page | object นี้ (per allocation unit ต่อ file) ใช้ extent/page ไหนบ้าง | แผนที่ต่อ object | ของ object นั้น ๆ | กระจาย (1 ใบต่อ ~4 GB ต่อ file) |
 
-อ่านเป็นภาษาพูด: **"PFS ดูความเต็มของหน้า, GAM ดู extent ว่าง, SGAM ดู extent ที่แชร์แล้วยังว่าง, IAM ดูว่า object นี้ได้ที่ไหนบ้าง"**
+อ่านเป็นภาษาพูด: **"PFS ดูความเต็มของ page, GAM ดู extent ว่าง, SGAM ดู extent ที่แชร์แล้วยังว่าง, IAM ดูว่า object นี้ได้ที่ไหนบ้าง"**
 
-> **กันสับสน — "PFS" คือชื่อพ้อง 2 อย่าง**: (1) กลไก **Page Free Space** ที่ engine ใช้หาที่ว่างเพื่อปรับปรุงข้อมูล — หา page ที่มีที่ว่างพอสำหรับแถวใหม่ (heap วางได้ทุกหน้า ไม่ได้เรียงตาม key แบบ clustered index) หรือแถวเดิมที่โตขึ้นจาก UPDATE และ (2) **PFS page** ซึ่งเป็น allocation map page จริง ๆ (m_type 11) ที่เก็บความเต็ม 1 byte ต่อ 1 page — กลไกในข้อ (1) ทำงานโดยอ่านค่าจาก PFS page ในข้อ (2) ต่างระดับกันแต่ใช้ชื่อพ้องกัน จึงต้องดูจากบริบทว่ากำลังพูดถึงอย่างใด
+> **กันสับสน — "PFS" คือชื่อพ้อง 2 อย่าง**: (1) กลไก **Page Free Space** ที่ engine ใช้หาที่ว่างเพื่อปรับปรุงข้อมูล — หา page ที่มีที่ว่างพอสำหรับแถวใหม่ (heap วางได้ทุก page ไม่ได้เรียงตาม key แบบ clustered index) หรือแถวเดิมที่โตขึ้นจาก UPDATE และ (2) **PFS page** ซึ่งเป็น allocation map page จริง ๆ (m_type 11) ที่เก็บความเต็ม 1 byte ต่อ 1 page — กลไกในข้อ (1) ทำงานโดยอ่านค่าจาก PFS page ในข้อ (2) ต่างระดับกันแต่ใช้ชื่อพ้องกัน จึงต้องดูจากบริบทว่ากำลังพูดถึงอย่างใด
 
 ### 3.1 เปิดดูแผนที่จริงด้วย DBCC PAGE
 
@@ -204,24 +204,24 @@ GAM: Extent Alloc Status (1:0) - (1:28704)   ALLOCATED
 GAM: Extent Alloc Status (1:28712) -         NOT ALLOCATED
 
 -- SGAM (1:3), m_type 9 — บรรทัดตัวอย่าง:
-SGAM: Extent Alloc Status (1:256) -          ALLOCATED   ← mixed extent ที่ยังมีหน้าว่าง
+SGAM: Extent Alloc Status (1:256) -          ALLOCATED   ← mixed extent ที่ยังมี page ว่าง
 SGAM: Extent Alloc Status (1:264) - (1:392)  NOT ALLOCATED
 ```
 
 ข้อสังเกตที่ต้องจับ:
 
-1. **PFS พูดภาษา "หน้า"** — ระดับ % ความเต็ม + ธงพิเศษ (IAM Page / Mixed Ext) ทุก 8,088 หน้ามี PFS ใหม่หนึ่งแผ่น
+1. **PFS พูดภาษา "page"** — ระดับ % ความเต็ม + ธงพิเศษ (IAM Page / Mixed Ext) ทุก 8,088 page มี PFS ใหม่หนึ่งแผ่น
 2. **GAM พูดภาษา "extent"** — ช่วง ALLOCATED/NOT ALLOCATED อ่านเป็น "แถบว่าง" บนไฟล์ — ไฟล์ที่มีช่วง NOT ALLOCATED ยาว ๆ คือไฟล์ที่มีพื้นที่ว่างต่อเนื่อง (ดีต่อการโตแบบไม่แตกกระจาย)
-3. SGAM เกือบว่างทั้งหน้า = แทบไม่มี mixed extent — ปกติมากบนระบบใหม่ (หัวข้อ 4)
-4. แผนที่เหล่านี้อยู่ใน Buffer Pool เหมือน page อื่น — การแก้ไขแผนที่คือการแก้ไข page จริง เพราะฉะนั้น **allocation จำนวนมากพร้อมกัน = แย่ง latch บนหน้าเดียวกัน** — ต้นตอของ tempdb contention ที่จะเจาะใน Section 3.4
+3. SGAM เกือบว่างทั้ง page = แทบไม่มี mixed extent — ปกติมากบนระบบใหม่ (หัวข้อ 4)
+4. แผนที่เหล่านี้อยู่ใน Buffer Pool เหมือน page อื่น — การแก้ไขแผนที่คือการแก้ไข page จริง เพราะฉะนั้น **allocation จำนวนมากพร้อมกัน = แย่ง latch บน page เดียวกัน** — ต้นตอของ tempdb contention ที่จะเจาะใน Section 3.4
 
 ### 3.2 IAM — สมุดที่ดินของแต่ละ object
 
-PFS/GAM/SGAM เป็น "แผนที่รวมของทั้งไฟล์" — แต่ query ต้องรู้ว่า **object นี้ใช้หน้าไหนบ้าง** โดยไม่ไล่อ่านแผนที่รวมทั้งไฟล์ IAM จึงเป็นสมุดรายชื่อที่ดินของ object หนึ่ง ๆ:
+PFS/GAM/SGAM เป็น "แผนที่รวมของทั้งไฟล์" — แต่ query ต้องรู้ว่า **object นี้ใช้ page ไหนบ้าง** โดยไม่ไล่อ่านแผนที่รวมทั้งไฟล์ IAM จึงเป็นสมุดรายชื่อที่ดินของ object หนึ่ง ๆ:
 
 - 1 IAM ต่อ 1 allocation unit ต่อ 1 file — ครอบคลุม ~4 GB (ช่วงเดียวกับ GAM/SGAM หนึ่งแผ่น)
 - object ที่กินข้าม 4 GB จะมี IAM หลายใบ — engine ผูกกันเป็น chain
-- หน้าแรกที่ object อ่านเสมอคือ **IAM page** ก่อนลงไปถึง DATA_PAGE — ใน `sys.dm_db_database_page_allocations` ดูได้จากคอลัมน์ `is_iam_page = 1`
+- page แรกที่ object อ่านเสมอคือ **IAM page** ก่อนลงไปถึง DATA_PAGE — ใน `sys.dm_db_database_page_allocations` ดูได้จากคอลัมน์ `is_iam_page = 1`
 
 และ DMF ตัวเดียวกันนี้คือเครื่องมือ "สำรวจโครงตาราง" ที่ใช้ได้จริงบน 2025 (แทน `DBCC IND` ยุคเก่า):
 
@@ -248,7 +248,7 @@ GO
 
 อ่านผล:
 
-1. แถวข้อมูล 19,972 แถวอยู่ใน DATA_PAGE 3,832 หน้า + INDEX_PAGE 10 หน้า (ชั้นบนของ B-Tree — B-Tree ลึก 3 ชั้น)
+1. แถวข้อมูล 19,972 แถวอยู่ใน DATA_PAGE 3,832 page + INDEX_PAGE 10 page (ชั้นบนของ B-Tree — B-Tree ลึก 3 ชั้น)
 2. IAM_PAGE 3 ใบ = 3 allocation units (IN_ROW, LOB, ROW_OVERFLOW ของ clustered index — ตารางนี้มี LOB และ overflow จองไว้)
 3. จำนวน INDEX_PAGE น้อยเตี้ย ๆ แบบนี้คือสัญญาณว่า B-Tree แคบและสุขภาพดี (seek ผ่านชั้นบนได้เร็ว) — ถ้า INDEX_PAGE บวมใหญ่แปลว่า key กว้าง/แถวบางเกิน (Module 6)
 
@@ -307,7 +307,7 @@ GO
 อ่านผล — ความจริงมีสองชั้น:
 
 1. IAM_PAGE วางชิดขอบ extent (offset 0) เสมอ — IAM มาจากการจัดสรรแบบ extent เต็ม
-2. DATA_PAGE แรกอาจถูกวางแบบไม่ชิดขอบ (offset 1) พร้อมธง mixed — แม้ database ตั้ง `is_mixed_page_allocation_on = 0` ก็ตาม: engine ยังเผื่อกลไก "หน้าแรกใน extent ที่แชร์" ไว้ให้ object จิ๋ว สรุปใช้งานได้ว่า **object เล็กกินพื้นที่จริงไม่ถึง extent แต่พอ object โตเกิน 8 pages การจัดสรรจะเป็น uniform ล้วนบนระบบใหม่**
+2. DATA_PAGE แรกอาจถูกวางแบบไม่ชิดขอบ (offset 1) พร้อมธง mixed — แม้ database ตั้ง `is_mixed_page_allocation_on = 0` ก็ตาม: engine ยังเผื่อกลไก "page แรกใน extent ที่แชร์" ไว้ให้ object จิ๋ว สรุปใช้งานได้ว่า **object เล็กกินพื้นที่จริงไม่ถึง extent แต่พอ object โตเกิน 8 pages การจัดสรรจะเป็น uniform ล้วนบนระบบใหม่**
 
 ### 4.3 ตารางโตแล้วกระจายยังไง — วัด extent ของจริง
 
@@ -418,7 +418,7 @@ GO
 
 1. `HotCol` (4,000 bytes) + หัวแถวอยู่ใน DATA_PAGE เดียว (IN_ROW_DATA)
 2. `ColdCol` (4,500 bytes) ทำให้แถวรวมเกิน 8,060 → ถูกย้ายไป page ใน ROW_OVERFLOW_DATA
-3. `BlobCol` (20,000 bytes) แตกเป็น TEXT_MIX_PAGE หลายหน้าใน LOB_DATA
+3. `BlobCol` (20,000 bytes) แตกเป็น TEXT_MIX_PAGE หลาย page ใน LOB_DATA
 4. แต่ละ allocation unit มี IAM ของตัวเอง (IAM_PAGE 3 ใบ) — โครง catalog ยึดหลัก "ทุก container มีสมุดที่ดิน"
 
 ข้อสรุปเชิง tuning: คอลัมน์กว้างที่ query ต้องอ่านทุกแถว (เช่นใส่ `SELECT *`) จะแตะ page มากขึ้น 2–4 เท่า — ออกแบบให้คอลัมน์ใหญ่แยกตาราง/ใช้ projection เฉพาะที่จำเป็น และเชื่อมกับ Module 7 (ประเมิน logical reads ต่อ plan)
@@ -438,7 +438,7 @@ DBCC TRACEOFF(3604);
 GO
 ```
 
-> หมายเลข `1:736` อ่านว่า "ไฟล์ที่ 1 หน้าที่ 736" — ได้มาจาก `sys.dm_db_database_page_allocations(... page_type_desc = 'DATA_PAGE' ...)` เรียงตาม page_id แถวแรก (วิธีเดียวกับ [Labs Exercise 1](../../Labs/README.md)) · print_option: 0 = header เท่านั้น, 1–2 = ทั้งหน้าแบบ hex, 3 = header + รายละเอียดแถว
+> หมายเลข `1:736` อ่านว่า "ไฟล์ที่ 1 page ที่ 736" — ได้มาจาก `sys.dm_db_database_page_allocations(... page_type_desc = 'DATA_PAGE' ...)` เรียงตาม page_id แถวแรก (วิธีเดียวกับ [Labs Exercise 1](../../Labs/README.md)) · print_option: 0 = header เท่านั้น, 1–2 = ทั้ง page แบบ hex, 3 = header + รายละเอียดแถว
 
 **Expected (สรุปแถวสำคัญจากรันจริง, 2026-10-02):**
 
@@ -448,26 +448,26 @@ PAGE HEADER: ... m_type 1                    ← Data page
 PAGE HEADER: ... m_level 0                   ← ชั้นล่างสุดของ B-Tree (leaf)
 PAGE HEADER: ... Metadata: ObjectId 898102240   ← Person.Person
 PAGE HEADER: ... Metadata: IndexId 1         ← clustered index
-PAGE HEADER: ... m_prevPage (1:1279)         ← หน้าก่อนหน้า (leaf เป็น doubly-linked list)
+PAGE HEADER: ... m_prevPage (1:1279)         ← page ก่อนหน้า (leaf เป็น doubly-linked list)
 PAGE HEADER: ... m_nextPage (1:737)
-PAGE HEADER: ... m_slotCnt 5                 ← หน้านี้มี 5 แถว
+PAGE HEADER: ... m_slotCnt 5                 ← page นี้มี 5 แถว
 PAGE HEADER: ... m_freeCnt 1162              ← เหลือว่าง 1,162 bytes
-PAGE HEADER: ... m_lsn (48:119416:31)        ← log ล่าสุดที่แตะหน้านี้
+PAGE HEADER: ... m_lsn (48:119416:31)        ← log ล่าสุดที่แตะ page นี้
 ```
 
 ตีความ Page Header เป็นข้อมูล performance:
 
 | ฟิลด์ | อ่านได้ว่าอะไร | ใช้ตรวจอะไร |
 |:------|:---------------|:-------------|
-| `m_type` | ชนิดหน้า (1 = data) | ยืนยันว่า dump ถูกหน้า |
-| `m_slotCnt` | จำนวนแถวบนหน้า | หน้าที่แถวน้อยผิดปกติ = ผลจาก page split / shrink |
-| `m_freeCnt` | ไบต์ว่างเหลือ | หน้าแน่นหรือโหว่ง — ประกอบ `avg_page_space_used_in_percent` (Module 6) |
-| `m_prevPage`/`m_nextPage` | linked list ของ leaf | **หากหน้าถัดไปมีหมายเลขน้อยกว่าหน้าปัจจุบัน = physical order สวน logical order = fragmentation** (ในแล็บ: 1:1279 ↔ 1:737 คือร่องรอยการกระจายของ B-Tree จริง) |
-| `m_lsn` | log record ล่าสุดของหน้า | โยงหน้ากับ transaction log (Section 3.3) — หัวใจของ WAL |
+| `m_type` | ชนิด page (1 = data) | ยืนยันว่า dump ถูก page |
+| `m_slotCnt` | จำนวนแถวบน page | page ที่แถวน้อยผิดปกติ = ผลจาก page split / shrink |
+| `m_freeCnt` | ไบต์ว่างเหลือ | page แน่นหรือโหว่ง — ประกอบ `avg_page_space_used_in_percent` (Module 6) |
+| `m_prevPage`/`m_nextPage` | linked list ของ leaf | **หาก page ถัดไปมีหมายเลขน้อยกว่า page ปัจจุบัน = physical order สวน logical order = fragmentation** (ในแล็บ: 1:1279 ↔ 1:737 คือร่องรอยการกระจายของ B-Tree จริง) |
+| `m_lsn` | log record ล่าสุดของ page | โยง page กับ transaction log (Section 3.3) — หัวใจของ WAL |
 
 ---
 
-## 7. เชื่อมโยงไปข้างหน้า — โครงหน้าหนึ่งใบ ใช้ทั้งหลักสูตร
+## 7. เชื่อมโยงไปข้างหน้า — โครง Page เดียว ใช้ทั้งหลักสูตร
 
 | โมดูล | ใช้อะไรจาก section นี้ |
 |:------|:------------------------|
@@ -475,7 +475,7 @@ PAGE HEADER: ... m_lsn (48:119416:31)        ← log ล่าสุดที่
 | Module 5 (Concurrency) | Latch คุมการเข้าถึง page (รวมแผนที่ allocation) — PAGELATCH/PAGEIOLATCH ที่เราจะเจาะ |
 | Module 6 (Statistics & Indexes) | Fragmentation = ความสัมพันธ์ logical↔physical order ที่อ่านจาก `m_prevPage/m_nextPage`, space_used ต่อ page |
 | Module 7 (Query Execution) | logical reads ใน plan = จำนวน page ที่ query แตะ — ตัวเลขที่ฝั่งนี้ "โกหกไม่ได้" |
-| Module 9 (Extended Events) | event `page_split` จับการแตกหน้าแบบ real-time (แล็บ Exercise 2) |
+| Module 9 (Extended Events) | event `page_split` จับการแตก page แบบ real-time (แล็บ Exercise 2) |
 | Section ถัดไป | 3.2 นำ extent/proportional fill ไปออกแบบไฟล์, 3.3 log แยกโลก, 3.4 tempdb ที่ allocation maps ต้องทำงานหนักที่สุด |
 
 ---
@@ -483,20 +483,20 @@ PAGE HEADER: ... m_lsn (48:119416:31)        ← log ล่าสุดที่
 ## สรุป Section 3.1
 
 1. โครงจัดเก็บ: **Filegroup → Data File → Extent (64 KB) → Page (8 KB)** — SQL ให้พื้นที่เป็น extent, อ่าน/เขียนเป็น page
-2. Page หนึ่งหน้า = header (96 bytes) + แถว + slot array ท้ายหน้า — `m_type` บอกชนิด, `m_freeCnt`/`m_slotCnt` บอกความแน่น, `m_prevPage/m_nextPage` บอกความเรียง
-3. Allocation Maps 4 ใบ: **PFS** (ความเต็มของหน้า, 8,088 หน้า/แผ่น), **GAM** (extent ว่าง, ~4 GB/แผ่น), **SGAM** (mixed extent ที่ยังว่าง), **IAM** (ที่ดินของ object)
+2. หนึ่ง Page = header (96 bytes) + แถว + slot array ท้าย page — `m_type` บอกชนิด, `m_freeCnt`/`m_slotCnt` บอกความแน่น, `m_prevPage/m_nextPage` บอกความเรียง
+3. Allocation Maps 4 ใบ: **PFS** (ความเต็มของ page, 8,088 page/แผ่น), **GAM** (extent ว่าง, ~4 GB/แผ่น), **SGAM** (mixed extent ที่ยังว่าง), **IAM** (ที่ดินของ object)
 4. ตั้งแต่ 2016 uniform-extent allocation เป็น default (`is_mixed_page_allocation_on = 0`) — mixed extent เหลือบทบาทเฉพาะ page แรก ๆ ของ object; ทดสอบจริงบน 2025 ยังพบ page แรกวางแบบไม่ชิดขอบได้
 5. แถวเกิน 8,060 bytes ถูกแยกไป **ROW_OVERFLOW_DATA** (คอลัมน์ variable-length) หรือ **LOB_DATA** (`max` types) — แถวเดียวอยู่ 3 allocation units ได้
 6. เครื่องมืออ่านโครง: `sys.dm_db_database_page_allocations` (แทน DBCC IND), `sys.system_internals_allocation_units`, และ `DBCC PAGE` สำหรับดูไบต์จริง
 
 ### ตรวจความเข้าใจ
 
-1. `1:736` อ่านว่าอย่างไร และ Page Header ค่าใดบอกว่าหน้านี้เป็น Data page, มีกี่แถว, เหลือที่ว่างเท่าไร?
-2. PFS, GAM, SGAM, IAM ต่างกันที่ "ความละเอียด" และ "เจ้าของแผนที่" อย่างไร — แผนที่ใดครอบคลุม 8,088 หน้า และแผนที่ใดเป็นของ object หนึ่งเดียว?
+1. `1:736` อ่านว่าอย่างไร และ Page Header ค่าใดบอกว่า page นี้เป็น Data page, มีกี่แถว, เหลือที่ว่างเท่าไร?
+2. PFS, GAM, SGAM, IAM ต่างกันที่ "ความละเอียด" และ "เจ้าของแผนที่" อย่างไร — แผนที่ใดครอบคลุม 8,088 page และแผนที่ใดเป็นของ object หนึ่งเดียว?
 3. ทดสอบในหัวข้อ 4.2 พบ DATA_PAGE แรกของตารางใหม่อยู่ offset 1 ของ extent (ไม่ชิดขอบ) ทั้งที่ database ตั้ง uniform-only — อธิบายว่าเหตุใดข้อสรุป "mixed extent เลิกใช้แล้ว" จึงยังไม่ถูกเสมอไป
-4. ตารางมี `HotCol CHAR(4000)`, `ColdCol VARCHAR(5000)` (เก็บ 4,500 bytes), `BlobCol VARCHAR(MAX)` (เก็บ 20,000 bytes) — ระบุว่าแต่ละคอลัมน์อยู่ allocation unit ใด และเมื่อ `SELECT *` ต้องแตะ page อย่างน้อยกี่หน้าต่อแถว
+4. ตารางมี `HotCol CHAR(4000)`, `ColdCol VARCHAR(5000)` (เก็บ 4,500 bytes), `BlobCol VARCHAR(MAX)` (เก็บ 20,000 bytes) — ระบุว่าแต่ละคอลัมน์อยู่ allocation unit ใด และเมื่อ `SELECT *` ต้องแตะอย่างน้อยกี่ page ต่อแถว
 5. เพราะเหตุใด `sys.system_internals_allocation_units` จึงไม่ใช่ที่พึ่งหา first page อีกต่อไปบน SQL Server 2025 และควรใช้ DMF ใดแทน?
-6. จาก DBCC PAGE: `m_prevPage (1:1279)` ของหน้า `1:736` — ถ้าคุณไล่ leaf ทั้ง index แล้วพบลำดับหน้า "กระโดดไปมา" อย่างนี้ตลอด จะสรุปสถานะ physical layout ว่าอย่างไร และเกี่ยวโยงกับค่าใดใน `sys.dm_db_index_physical_stats`?
+6. จาก DBCC PAGE: `m_prevPage (1:1279)` ของ page `1:736` — ถ้าคุณไล่ leaf ทั้ง index แล้วพบลำดับ page "กระโดดไปมา" อย่างนี้ตลอด จะสรุปสถานะ physical layout ว่าอย่างไร และเกี่ยวโยงกับค่าใดใน `sys.dm_db_index_physical_stats`?
 
 **➡ ถัดไป:** [3.2 Data File Internals — ไฟล์ข้อมูล, Proportional Fill, IFI และ Autogrowth](../02_Data_File_Internals/README.md)
 

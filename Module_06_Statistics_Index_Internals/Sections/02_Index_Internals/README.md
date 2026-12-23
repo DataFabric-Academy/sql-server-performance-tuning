@@ -125,16 +125,16 @@ GO
 อ่านผลเป็นภาษา performance:
 
 1. **B-Tree ลึก 3 ระดับ** — seek หนึ่งครั้งอ่านสูงสุด 3 pages (root → intermediate → leaf) — logical reads 3-4 ต่อคำค้นที่เราเห็นบ่อยมาจากตรงนี้
-2. **1 root หน้า** ชี้ลง 9 intermediate หน้า ชี้ลง 3,832 leaf หน้า — อัตราส่วนพุ่งเป็นพื้น ๆ เพราะ leaf จุแถวได้เป็นพัน (แถว Person กว้าง ~150 bytes → หน้าละ ~50 แถว) ส่วน intermediate จุ "ตัวชี้" ได้หลายพันต่อหน้า
-3. `avg_fill_pct` leaf 85% = หน้ายังมีที่ว่างพอสำหรับแถวใหม่ (fillfactor default 0 = ~100% ในตอน build แต่แก้ไขไปแล้วตาม workload)
+2. **1 root page** ชี้ลง 9 intermediate pages ชี้ลง 3,832 leaf pages — อัตราส่วนพุ่งเป็นพื้น ๆ เพราะ leaf จุแถวได้เป็นพัน (แถว Person กว้าง ~150 bytes → page ละ ~50 แถว) ส่วน intermediate จุ "ตัวชี้" ได้หลายพันต่อ page
+3. `avg_fill_pct` leaf 85% = page ยังมีที่ว่างพอสำหรับแถวใหม่ (fillfactor default 0 = ~100% ในตอน build แต่แก้ไขไปแล้วตาม workload)
 
 ### 2.1 Page Split — จุดที่ B-Tree "เสียหาย"
 
-เมื่อแถวใหม่ต้องแทรกลง leaf ที่ **เต็มแล้ว** engine แก้โดยแบ่งหน้าออกเป็นสองหน้า (~50/50):
+เมื่อแถวใหม่ต้องแทรกลง leaf ที่ **เต็มแล้ว** engine แก้โดยแบ่ง page ออกเป็นสอง pages (~50/50):
 
-- เขียน page เพิ่ม 2 หน้า + log ทั้งหน้า + อัปเดตตัวชี้ระดับบน → **I/O และ log เพิ่มต่อการ insert 1 แถว**
-- หน้าใหม่จุได้แค่ครึ่งเดียว → **avg_page_space_used_in_percent ลดลง** = **Internal Fragmentation**
-- ลำดับหน้าบนดิสก์เริ่มไม่ตรงกับลำดับ logical → **External Fragmentation** (วัดในหัวข้อ 7)
+- เขียน page เพิ่ม 2 pages + log ทั้ง page + อัปเดตตัวชี้ระดับบน → **I/O และ log เพิ่มต่อการ insert 1 แถว**
+- page ใหม่จุได้แค่ครึ่งเดียว → **avg_page_space_used_in_percent ลดลง** = **Internal Fragmentation**
+- ลำดับ page บนดิสก์เริ่มไม่ตรงกับลำดับ logical → **External Fragmentation** (วัดในหัวข้อ 7)
 
 ---
 
@@ -199,7 +199,7 @@ GO
 | GUID สุ่ม | **98.86** | **351** |
 | Identity | **0.44** | **229** |
 
-ข้อมูลเท่ากัน 8,000 แถว — แต่ GUID สุ่มแตกหน้า (page split) จน frag 98.86% และกิน page มากกว่า 53% (351 vs 229) เพราะทุกหน้าถูก "แยกครึ่ง" ทิ้งช่องว่างครึ่งหน้า ถ้ามี NC index คู่อยู่ด้วย มันจะบวมตาม clustered key ที่พก uniqueifier/16-byte GUID ทุกแถว — ทางแก้เมื่อต้องใช้ GUID: `NEWSEQUENTIALID()` หรือ GUID + identity คู่กัน — สอดคล้องผลแล็บ [Module 3 Labs Exercise 2](../../Module_03_Database_Structures/Labs/README.md) (BadKeyTable frag 98.5% เทียบ GoodKeyTable)
+ข้อมูลเท่ากัน 8,000 แถว — แต่ GUID สุ่มแตก page (page split) จน frag 98.86% และกิน page มากกว่า 53% (351 vs 229) เพราะทุก page ถูก "แยกครึ่ง" ทิ้งช่องว่างครึ่ง page ถ้ามี NC index คู่อยู่ด้วย มันจะบวมตาม clustered key ที่พก uniqueifier/16-byte GUID ทุกแถว — ทางแก้เมื่อต้องใช้ GUID: `NEWSEQUENTIALID()` หรือ GUID + identity คู่กัน — สอดคล้องผลแล็บ [Module 3 Labs Exercise 2](../../Module_03_Database_Structures/Labs/README.md) (BadKeyTable frag 98.5% เทียบ GoodKeyTable)
 
 > [!TIP]
 > `avg_page_space_used_in_percent` ได้ค่าเฉพาะโหมด SAMPLED/DETAILED — โหมด LIMITED (ที่ใช้ตรวจ frag ประจำวัน) จะได้แค่ `avg_fragmentation_in_percent` + `page_count` เป็น NULL ไม่ใช่ bug
@@ -390,20 +390,20 @@ GO
 
 | ชนิด | ความหมาย | ตัวชี้วัดใน DMF |
 |:------|:----------|:----------------|
-| **External (Logical) Fragmentation** | ลำดับ logical ของหน้า (ตาม m_prevPage/m_nextPage) ไม่ตรงกับลำดับกายภาพบนไฟล์ | `avg_fragmentation_in_percent` |
-| **Internal Fragmentation** | หน้า "โหว่ง" — เต็มไม่ถึง fillfactor จาก split/shrink | `avg_page_space_used_in_percent` (ต้องโหมด SAMPLED/DETAILED) |
+| **External (Logical) Fragmentation** | ลำดับ logical ของ page (ตาม m_prevPage/m_nextPage) ไม่ตรงกับลำดับกายภาพบนไฟล์ | `avg_fragmentation_in_percent` |
+| **Internal Fragmentation** | page "โหว่ง" — เต็มไม่ถึง fillfactor จาก split/shrink | `avg_page_space_used_in_percent` (ต้องโหมด SAMPLED/DETAILED) |
 
-ผลกระทบหลักอยู่ฝั่ง **range scan** (อ่านต่อเนื่องหลายหน้า) — หน้ากระจัดกระจาย = I/O กระโดดมากขึ้น ขณะที่ **single-row seek** แทบไม่สะทกสะท้าน จึงต้องดู "fragmentation × รูปแบบการอ่าน" คู่กันเสมอ
+ผลกระทบหลักอยู่ฝั่ง **range scan** (อ่านต่อเนื่องหลาย page) — page กระจัดกระจาย = I/O กระโดดมากขึ้น ขณะที่ **single-row seek** แทบไม่สะทกสะท้าน จึงต้องดู "fragmentation × รูปแบบการอ่าน" คู่กันเสมอ
 
 ### 7.1 เกณฑ์มาตรฐาน (Index Reorganize Guide ของ Microsoft)
 
 | avg_fragmentation_in_percent | คำสั่ง | หมายเหตุ |
 |------------------------------:|:--------|:----------|
-| **5 – 30%** | `ALTER INDEX ... REORGANIZE` | online เสมอ, ใช้ทีละหน้า, ไม่ lock นาน, ย่อ log น้อย — ไม่อัปเดต statistics |
-| **> 30%** | `ALTER INDEX ... REBUILD` | สร้างโครงใหม่ทั้ง tree (หน้าแน่นกลับ) — อัปเดต statistics ตามไปด้วย, ใช้ `ONLINE = ON` ได้ (Enterprise) |
+| **5 – 30%** | `ALTER INDEX ... REORGANIZE` | online เสมอ, ใช้ทีละ page, ไม่ lock นาน, ย่อ log น้อย — ไม่อัปเดต statistics |
+| **> 30%** | `ALTER INDEX ... REBUILD` | สร้างโครงใหม่ทั้ง tree (page แน่นกลับ) — อัปเดต statistics ตามไปด้วย, ใช้ `ONLINE = ON` ได้ (Enterprise) |
 | **< 5%** | ปล่อยไว้ | แก้แล้วไม่เห็นผล — คุ้มไม่คุ้มไม่ต้องคิด |
 
-พร้อมเงื่อนไข "ขนาดมีความหมาย": สำรวจด้วยโหมด `LIMITED` (เบาที่สุด — อ่านเฉพาะโครงระดับบน) และให้เกณฑ์ `page_count > 1,000` กันตัดสินจากตารางเล็กที่ "frag สูงแต่ไร้ผล" — และ **ห้ามลืม: shrink database เป็นตัวสร้าง fragmentation ระดับแมส** (ทิ้งหน้าใหม่แบบกระจายทั้งไฟล์) — อ่านต่อ [Module 3 Section 3.2](../../Module_03_Database_Structures/Sections/02_Data_File_Internals/README.md)
+พร้อมเงื่อนไข "ขนาดมีความหมาย": สำรวจด้วยโหมด `LIMITED` (เบาที่สุด — อ่านเฉพาะโครงระดับบน) และให้เกณฑ์ `page_count > 1,000` กันตัดสินจากตารางเล็กที่ "frag สูงแต่ไร้ผล" — และ **ห้ามลืม: shrink database เป็นตัวสร้าง fragmentation ระดับแมส** (ทิ้ง page ใหม่แบบกระจายทั้งไฟล์) — อ่านต่อ [Module 3 Section 3.2](../../Module_03_Database_Structures/Sections/02_Data_File_Internals/README.md)
 
 ### 7.2 พิสูจน์: สร้าง frag → REORGANIZE → REBUILD
 
@@ -454,9 +454,9 @@ GO
 
 อ่านผล:
 
-1. GUID สุ่ม 4,000 แถว split หน้าจน frag 98.84% และกิน 172 หน้า
-2. **REORGANIZE ไม่ได้แค่ "จัดลำดับหน้า"** — มันกวาดแถวให้แน่นขึ้นด้วย (172 → 122 หน้า, frag 0.82%) ทั้งที่ยังไม่ REBUILD
-3. REBUILD สร้าง tree ใหม่ให้ frag ~0 (ตัวเลข 1.64% มาจากหน้าเศษท้าย tree) พร้อมตัวเลือก **RESUMABLE = ON** — แผนที่ไปเป็นช่วง ๆ หยุด-ต่อได้ ทน maintenance window สั้น ๆ และ **ต้องระบุ index เจาะจง — `ALTER INDEX ALL ... RESUMABLE` ไม่รองรับ** (ทดสอบจริง: error 11433 "ALTER INDEX ALL with RESUMABLE option is not supported")
+1. GUID สุ่ม 4,000 แถว split page จน frag 98.84% และกิน 172 pages
+2. **REORGANIZE ไม่ได้แค่ "จัดลำดับ page"** — มันกวาดแถวให้แน่นขึ้นด้วย (172 → 122 pages, frag 0.82%) ทั้งที่ยังไม่ REBUILD
+3. REBUILD สร้าง tree ใหม่ให้ frag ~0 (ตัวเลข 1.64% มาจาก page เศษท้าย tree) พร้อมตัวเลือก **RESUMABLE = ON** — แผนที่ไปเป็นช่วง ๆ หยุด-ต่อได้ ทน maintenance window สั้น ๆ และ **ต้องระบุ index เจาะจง — `ALTER INDEX ALL ... RESUMABLE` ไม่รองรับ** (ทดสอบจริง: error 11433 "ALTER INDEX ALL with RESUMABLE option is not supported")
 
 ### 7.3 สคริปต์ triage ประจำวัน
 
@@ -500,7 +500,7 @@ GO
 4. **Covering index ชนะกับดัก key-only**: 106 (scan) → 105 (scan ของ index ใหม่ — optimizer ปฏิเสธ Seek+Lookup ที่แพงกว่า) → 4 (Seek จบใน index เดียว)
 5. Missing Index DMV ใช้เป็น "เบาะแส" — ต้อง review ลำดับ/INCLUDE/ซ้ำซ้อน/index เดิม/ค่าเช่าฝั่ง write เองเสมอ
 6. Index ขยะสามแบบ (unused/duplicate/overlapping) ตรวจด้วย `sys.dm_db_index_usage_stats` + key columns เป็นสาย — overlapping ต้องวิเคราะห์ก่อนตัด
-7. Fragmentation: วัดด้วย `LIMITED`, เกณฑ์ **5–30% REORGANIZE / >30% REBUILD / <5% ปล่อย** + `page_count > 1,000`; REORGANIZE บีบหน้าให้แน่นได้จริง (172 → 122 pages); RESUMABLE REBUILD ใช้กับ per-index เท่านั้น
+7. Fragmentation: วัดด้วย `LIMITED`, เกณฑ์ **5–30% REORGANIZE / >30% REBUILD / <5% ปล่อย** + `page_count > 1,000`; REORGANIZE บีบ page ให้แน่นได้จริง (172 → 122 pages); RESUMABLE REBUILD ใช้กับ per-index เท่านั้น
 
 ### ตรวจความเข้าใจ
 

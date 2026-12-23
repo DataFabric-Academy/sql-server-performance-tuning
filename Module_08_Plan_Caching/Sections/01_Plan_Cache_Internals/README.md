@@ -308,7 +308,7 @@ DROP TABLE IF EXISTS dbo.PC1_Sniff;
 GO
 ```
 
-**Expected:** บล็อก 4 — `'US' WITH RECOMPILE` ได้ plan ใหม่แบบ Clustered Index Scan `logical reads 101` (อ่านครบตารางรอบเดียว ~แถวละครึ่งหน้า — ดีกว่า 20,017 อย่างก่ายกอง); บล็อก 5 — `est_rows = 1` คือหลักฐานกลไกว่า plan ที่ cache ไว้ compile ด้วยค่า `'TH'` (actual ของ `'US'` = 10,000 แถว — estimate คลาดจากจริง 4 ตัวเลข!); `total_logical_reads = 20021` = รอบ TH (4) + รอบ US reuse (20,017); สังเกตว่าการรัน `WITH RECOMPILE` ไม่ถูกนับใน `dm_exec_query_stats` เพราะ plan ครั้งนั้นไม่ถูก cache
+**Expected:** บล็อก 4 — `'US' WITH RECOMPILE` ได้ plan ใหม่แบบ Clustered Index Scan `logical reads 101` (อ่านครบตารางรอบเดียว ~แถวละครึ่ง page — ดีกว่า 20,017 อย่างก่ายกอง); บล็อก 5 — `est_rows = 1` คือหลักฐานกลไกว่า plan ที่ cache ไว้ compile ด้วยค่า `'TH'` (actual ของ `'US'` = 10,000 แถว — estimate คลาดจากจริง 4 ตัวเลข!); `total_logical_reads = 20021` = รอบ TH (4) + รอบ US reuse (20,017); สังเกตว่าการรัน `WITH RECOMPILE` ไม่ถูกนับใน `dm_exec_query_stats` เพราะ plan ครั้งนั้นไม่ถูก cache
 > อ้างอิงรันจริง (17.0.1135.8): WITH RECOMPILE = 101 logical reads · est_rows = 1 · execution_count = 2 · total_logical_reads = 20021
 
 ---

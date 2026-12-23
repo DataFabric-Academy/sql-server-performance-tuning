@@ -130,7 +130,7 @@ Histogram เก่าบอกว่า "Status = 1 ไม่มีแถวเ
 <details>
 <summary><b>เฉลย Q5</b> — B</summary>
 
-GUID สุ่มทำลายข้อ **Ever-increasing**: แถวใหม่ต้องแทรกกลาง B-Tree ตามลำดับเรียงค่า → page split ต่อเนื่อง → frag 98.5% + page_count บวม (132 vs 86) + log บวมตาม (แต่ละ split ต้อง log ทั้งหน้า) ส่วน uniqueifier เป็นค่าปรับที่ engine เติมเมื่อ key ซ้ำ — อ่านต่อ: [Section 6.2 — Index Internals หัวข้อ 3.1–3.2](Sections/02_Index_Internals/README.md) + [Labs ของ Module 3 Ex2](../Module_03_Database_Structures/Labs/README.md)
+GUID สุ่มทำลายข้อ **Ever-increasing**: แถวใหม่ต้องแทรกกลาง B-Tree ตามลำดับเรียงค่า → page split ต่อเนื่อง → frag 98.5% + page_count บวม (132 vs 86) + log บวมตาม (แต่ละ split ต้อง log ทั้ง page) ส่วน uniqueifier เป็นค่าปรับที่ engine เติมเมื่อ key ซ้ำ — อ่านต่อ: [Section 6.2 — Index Internals หัวข้อ 3.1–3.2](Sections/02_Index_Internals/README.md) + [Labs ของ Module 3 Ex2](../Module_03_Database_Structures/Labs/README.md)
 </details>
 
 <details>
@@ -154,7 +154,7 @@ Missing Index DMV/hint เป็น **จุดเริ่ม ไม่ใช�
 <details>
 <summary><b>เฉลย Q9</b> — B</summary>
 
-เกณฑ์มาตรฐาน: **REBUILD** เมื่อ > 30% (ทั้งหน้าใหม่หมด, แออัดกลับ 100%), **REORGANIZE** เมื่อ 5–30% (กวาดเฉพาะใน page, online เสมอ), **< 5% ปล่อย** — พร้อมเงื่อนไข `page_count > 1000` กันตัดสินจากตารางเล็กที่ "frag สูงแต่ไร้ผล" และใช้ mode `'LIMITED'` สำรวจเบา (แล็บจริงเหลือ 3 แถวเช่น XMLPROPERTY 94.4% บน 2,677 pages) — อ่านต่อ: [Labs Ex2 Step 4](Labs/README.md)
+เกณฑ์มาตรฐาน: **REBUILD** เมื่อ > 30% (ทั้ง page ใหม่หมด, แออัดกลับ 100%), **REORGANIZE** เมื่อ 5–30% (กวาดเฉพาะใน page, online เสมอ), **< 5% ปล่อย** — พร้อมเงื่อนไข `page_count > 1000` กันตัดสินจากตารางเล็กที่ "frag สูงแต่ไร้ผล" และใช้ mode `'LIMITED'` สำรวจเบา (แล็บจริงเหลือ 3 แถวเช่น XMLPROPERTY 94.4% บน 2,677 pages) — อ่านต่อ: [Labs Ex2 Step 4](Labs/README.md)
 </details>
 
 <details>

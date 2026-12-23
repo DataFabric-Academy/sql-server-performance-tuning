@@ -25,7 +25,7 @@
 
 ### Step 1 — หา page แรกของตาราง
 
-> **ต้องรู้ก่อน** (ใช้ syntax เกิน SELECT/JOIN): บล็อกนี้ใช้ **DBCC PAGE / DBCC TRACEON** (คำสั่ง console ระดับ engine สำหรับดูเนื้อใน page — ใช้แบบ read-only เท่านั้น) และ DMF `sys.dm_db_database_page_allocations(...)` (function ระบบที่รายงาน page ทุกหน้าของตาราง ต้องส่ง `DB_ID()` / `OBJECT_ID()` เป็น argument) — อ่านเพิ่มที่ [Glossary](../../Glossary.md)
+> **ต้องรู้ก่อน** (ใช้ syntax เกิน SELECT/JOIN): บล็อกนี้ใช้ **DBCC PAGE / DBCC TRACEON** (คำสั่ง console ระดับ engine สำหรับดูเนื้อใน page — ใช้แบบ read-only เท่านั้น) และ DMF `sys.dm_db_database_page_allocations(...)` (function ระบบที่รายงานทุก page ของตาราง ต้องส่ง `DB_ID()` / `OBJECT_ID()` เป็น argument) — อ่านเพิ่มที่ [Glossary](../../Glossary.md)
 > ⚠️ **หมายเหตุจากการรันจริง**: แบบเดิมที่ดึงคอลัมน์ `allocated_page_page_id` จาก `sys.system_internals_allocation_units` จะ error `Invalid column name` บน SQL Server 2025 (คอลัมน์นี้ไม่มีใน view นั้น) — จึงใช้ `sys.dm_db_database_page_allocations` แทน
 
 ```sql

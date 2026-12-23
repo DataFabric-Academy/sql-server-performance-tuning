@@ -29,11 +29,11 @@ SQL Server ทำงานบน Windows และ memory ทุกไบต์�
 | ศัพท์ | นิยาม | อยู่ที่ไหน |
 |:------|:------|:-----------|
 | **Physical Memory (RAM)** | หน่วยความจำฮาร์ดแวร์จริงของเครื่อง | Memory module บน mainboard |
-| **Virtual Memory** | กลไกของ OS ที่ให้ทุก process เห็น "memory ก้อนใหญ่ของตัวเอง" โดยหลังบ้านแผนที่ (map) แต่ละหน้าไปยัง RAM หรือดิสก์ | กลไกของ Windows + MMU |
+| **Virtual Memory** | กลไกของ OS ที่ให้ทุก process เห็น "memory ก้อนใหญ่ของตัวเอง" โดยหลังบ้านแผนที่ (map) แต่ละ page ไปยัง RAM หรือดิสก์ | กลไกของ Windows + MMU |
 | **Address Space** | ช่วงเลข address ที่ process สามารถอ้างถึงได้ (เช่น 0 – 128 TB) | มโนทัศน์ — ไม่ใช่ฮาร์ดแวร์ |
 | **Page File (pagefile.sys)** | ไฟล์บนดิสก์ที่เก็บ page ของ process ที่ถูกเท้าออกจาก RAM ชั่วคราว | ดิสก์ที่ Windows กำหนด |
 
-หัวใจของกลไกนี้คือ **MMU (Memory Management Unit)** บน CPU — มันแปลง address เสมือนของ process ให้เป็น address จริงใน RAM ทีละหน้า ขนาดหน้าของ Windows บน x64 คือ **4 KB** (อย่าสับสนกับ page 8 KB ของ SQL Server):
+หัวใจของกลไกนี้คือ **MMU (Memory Management Unit)** บน CPU — มันแปลง address เสมือนของ process ให้เป็น address จริงใน RAM ทีละ page — ขนาด page ของ Windows บน x64 คือ **4 KB** (อย่าสับสนกับ page 8 KB ของ SQL Server):
 
 ```
                  กระบวนการ SQL Server
@@ -41,7 +41,7 @@ SQL Server ทำงานบน Windows และ memory ทุกไบต์�
    │   Virtual Address Space (สิ่งที่ process      │
    │   มองเห็น — บน x64 กว้างถึง 128 TB)          │
    └───────────────────────┬──────────────────────┘
-                           │  MMU แปลง address ทีละหน้า (4 KB)
+                           │  MMU แปลง address ทีละ page (4 KB)
               ┌────────────┴─────────────┐
               ▼                          ▼
    ┌────────────────────┐     ┌──────────────────────┐

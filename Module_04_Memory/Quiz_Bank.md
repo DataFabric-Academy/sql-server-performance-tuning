@@ -144,7 +144,7 @@ PLE เกณฑ์ 300 วินาทีมาจากยุค RAM 4–32 GB
 <details>
 <summary><b>เฉลย Q7</b> — B</summary>
 
-LPIM เป็น **สิทธิ์ Windows** ("Perform volume maintenance tasks"/Lock pages) ที่ทำให้หน้า memory ของ SQL ไม่ถูก OS paging ลง disk — มักแนะนำบน production เพื่อเสถียรภาพ แต่ไม่ได้หยุด **memory pressure ภายใน** SQL (grant แย่งกัน, cache บวม) และถ้าไม่ตั้ง `max server memory` LPIM กลับอาจ "ล็อก" RAM จน OS อด — อ่านต่อ: [Section 4.2 หัวข้อ Memory Models (LPIM)](Sections/02_SQL_Server_Memory/README.md) + [Module README คำถามท้ายบทข้อ 2](README.md)
+LPIM เป็น **สิทธิ์ Windows** ("Perform volume maintenance tasks"/Lock pages) ที่ทำให้ memory pages ของ SQL ไม่ถูก OS paging ลง disk — มักแนะนำบน production เพื่อเสถียรภาพ แต่ไม่ได้หยุด **memory pressure ภายใน** SQL (grant แย่งกัน, cache บวม) และถ้าไม่ตั้ง `max server memory` LPIM กลับอาจ "ล็อก" RAM จน OS อด — อ่านต่อ: [Section 4.2 หัวข้อ Memory Models (LPIM)](Sections/02_SQL_Server_Memory/README.md) + [Module README คำถามท้ายบทข้อ 2](README.md)
 </details>
 
 <details>
@@ -168,7 +168,7 @@ Msg 41337 = "Cannot create memory optimized tables. To create memory optimized t
 <details>
 <summary><b>เฉลย Q11</b> — B</summary>
 
-LPIM ล็อกหน้า memory ของ SQL ไว้กับ RAM จริง — หน้าเหล่านั้นถูกนับออกจาก working set ของ process ที่ Task Manager โชว์ ทำให้ตัวเลขบนจอ "หายไป" หลายสิบ GB — วิธีตรวจจริง: `SELECT locked_page_allocations_kb FROM sys.dm_os_process_memory` (จะขึ้นแทบทั้งก้อนที่ SQL ใช้) หรือ `DBCC MEMORYSTATUS` หัวข้อ Memory Manager/AWEAllocated — อ่านต่อ: [Section 4.1 หัวข้อเครื่องมือฝั่ง Windows](Sections/01_Windows_Memory/README.md) + [Section 4.2 หัวข้อ Memory Models](Sections/02_SQL_Server_Memory/README.md)
+LPIM ล็อก memory pages ของ SQL ไว้กับ RAM จริง — pages เหล่านั้นถูกนับออกจาก working set ของ process ที่ Task Manager โชว์ ทำให้ตัวเลขบนจอ "หายไป" หลายสิบ GB — วิธีตรวจจริง: `SELECT locked_page_allocations_kb FROM sys.dm_os_process_memory` (จะขึ้นแทบทั้งก้อนที่ SQL ใช้) หรือ `DBCC MEMORYSTATUS` หัวข้อ Memory Manager/AWEAllocated — อ่านต่อ: [Section 4.1 หัวข้อเครื่องมือฝั่ง Windows](Sections/01_Windows_Memory/README.md) + [Section 4.2 หัวข้อ Memory Models](Sections/02_SQL_Server_Memory/README.md)
 </details>
 
 <details>
@@ -215,7 +215,7 @@ Memory Grant Feedback แก้สองทิศ: **spill** (ขาด) → จ
 
 - **Conventional**: page 4 KB ปกติ, OS ยัง paging ได้, จัดการง่าย แต่เสี่ยง degradation เมื่อ OS กดดัน
 - **Large Page**: ใช้ page **2 MB** — ลดจำนวน entry ใน TLB (บน CPU ที่ RAM เยอะ TLB miss แพง) แต่ต้อง **จองทั้งก้อนตั้งแต่ startup (static allocation)** — เปิด service ช้าลง และเหมาะกับ buffer pool ขนาดมหาศาล
-- **LPIM** ต่างมิติ: ไม่เกี่ยวกับขนาด page แต่เป็นการ **ล็อกหน้าไม่ให้ OS paging** — ใช้เพื่อเสถียรภาพ
+- **LPIM** ต่างมิติ: ไม่เกี่ยวกับขนาด page แต่เป็นการ **ล็อก page ไม่ให้ OS paging** — ใช้เพื่อเสถียรภาพ
 
 คุ้มเมื่อ: machine RAM ใหญ่มาก + workload เน้น scan ข้อมูลกว้าง (buffer pool ใหญ่) — อ่านต่อ: [Section 4.2 หัวข้อ Memory Models 1–3](Sections/02_SQL_Server_Memory/README.md)
 </details>

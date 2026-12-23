@@ -65,7 +65,7 @@ ORDER BY pages_kb DESC;
 
 ### Step 1 — อุ่น buffer pool ก่อนวัด (simulate ก่อนเสมอ)
 
-> **ต้องรู้ก่อน** (ใช้ syntax เกิน SELECT/JOIN): `DBCC DROPCLEANBUFFERS` = ล้างหน้าข้อมูล clean ออกจาก buffer pool ทั้งหมด (ต้อง `CHECKPOINT` ก่อนจึงไม่มี dirty page ค้าง) — ใช้ได้เฉพาะ **VM ทดสอบ/ห้องเรียน** เพราะทำให้ query ถัดไปช้าชั่วคราว — อ่านเพิ่มที่ [Glossary](../../Glossary.md)
+> **ต้องรู้ก่อน** (ใช้ syntax เกิน SELECT/JOIN): `DBCC DROPCLEANBUFFERS` = ล้าง clean data pages ออกจาก buffer pool ทั้งหมด (ต้อง `CHECKPOINT` ก่อนจึงไม่มี dirty page ค้าง) — ใช้ได้เฉพาะ **VM ทดสอบ/ห้องเรียน** เพราะทำให้ query ถัดไปช้าชั่วคราว — อ่านเพิ่มที่ [Glossary](../../Glossary.md)
 
 ```sql
 USE AdventureWorks2025;

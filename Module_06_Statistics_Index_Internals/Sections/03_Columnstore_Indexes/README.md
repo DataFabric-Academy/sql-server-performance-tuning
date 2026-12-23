@@ -2,7 +2,7 @@
 
 # 6.3 Columnstore Indexes — โครงสร้างแบบคอลัมน์สำหรับ Workload วิเคราะห์
 
-> *"Rowstore เก็บข้อมูลเป็น 'ประวัติของลูกค้าหนึ่งคน' ต่อหน้า — Columnstore เก็บเป็น 'ช่องเดียวกันของคนหนึ่งล้านคน' ต่อ segment คิวรีวิเคราะห์ที่สนใจแค่ 3 คอลัมน์จาก 50 จึงแตะข้อมูลแค่ 6% ของที่ Rowstore ต้องอ่าน"*
+> *"Rowstore เก็บข้อมูลเป็น 'ประวัติของลูกค้าหนึ่งคน' ต่อ page — Columnstore เก็บเป็น 'ช่องเดียวกันของคนหนึ่งล้านคน' ต่อ segment คิวรีวิเคราะห์ที่สนใจแค่ 3 คอลัมน์จาก 50 จึงแตะข้อมูลแค่ 6% ของที่ Rowstore ต้องอ่าน"*
 
 > **ต้องรู้มาก่อน**: [Columnstore Index](../../../Glossary.md), [Page (8 KB)](../../../Glossary.md), [Execution Plan](../../../Glossary.md) — โครง B-Tree/Page split/Fragmentation จาก [Section 6.2](../02_Index_Internals/README.md) (columnstore แก้ปัญหาคนละแบบ) และค่า logical reads ที่ใช้วัดตลอดหลักสูตร
 > **Permission ที่ต้องมี**: สิทธิ์ CREATE/DROP INDEX + พื้นที่ tempdb/data สำหรับตารางทดสอบ ~12 MB (ทุกตารางทดสอบถูก DROP กลับใน section) — การ build CCI ใช้เวลา ~20-25 วินาทีบน VM หลักสูตร
@@ -32,10 +32,10 @@ Section 6.2 จบที่ "Rowstore จัดการแถวอย่าง
 
 ```
 Rowstore (B-Tree จาก Section 6.2)          Columnstore (CCI)
-หน้า 1: [แถว1 แถว2 แถว3 ...]               Segment1: [Seq ของ 1M แถว]
-หน้า 2: [แถว1001 แถว1002 ...]              Segment2: [OrderDate ของ 1M แถว]
+Page 1: [แถว1 แถว2 แถว3 ...]               Segment1: [Seq ของ 1M แถว]
+Page 2: [แถว1001 แถว1002 ...]              Segment2: [OrderDate ของ 1M แถว]
 อ่าน 1 แถว = อ่าน "ทุกคอลัมน์ของแถวนั้น"    Segment3: [ProductID ของ 1M แถว]
-รวม 5 คอลัมน์ = อ่านทุกหน้าที่พาแถวมา       อ่าน 1 คอลัมน์ = อ่าน segment เดียว
+รวม 5 คอลัมน์ = อ่านทุก Page ที่พาแถวมา       อ่าน 1 คอลัมน์ = อ่าน segment เดียว
 ```
 
 | ประเด็น | Rowstore (B-Tree) | Columnstore |

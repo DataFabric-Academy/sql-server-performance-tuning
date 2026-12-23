@@ -14,7 +14,7 @@
 
 **Blocking** — ปรากฏการณ์ session หนึ่งถือ lock ค้าง ทำให้อีก session ต้องรอ 📚M5
 
-**Buffer Pool** — พื้นที่หน่วยความจำหลักของ SQL Server ที่แคชหน้าข้อมูล (data pages) จากดิสก์ 📚M4
+**Buffer Pool** — พื้นที่หน่วยความจำหลักของ SQL Server ที่แคช data page จากดิสก์ 📚M4
 
 **Cardinality Estimation (CE)** — การประมาณจำนวนแถวของ Query Optimizer ใช้เลือกแผนการรัน 📚M6/M7
 
@@ -38,7 +38,7 @@
 
 ## F–L
 
-**Fragmentation** — การที่หน้าข้อมูลใน index เรียงไม่ต่อเนื่อง/เต็มไม่พอ ทำให้ I/O เปลือง 📚M6
+**Fragmentation** — การที่ data page ใน index เรียงไม่ต่อเนื่อง/เต็มไม่พอ ทำให้ I/O เปลือง 📚M6
 
 **Latch** — lock ระดับภายใน (internal) ที่ SQL Server ใช้ป้องกันความถูกต้องของโครงสร้างข้อมูลช่วงสั้น ๆ เช่นตอนอ่าน page — ต่างจาก lock ที่มองจาก logic ธุรกิจ 📚M5
 

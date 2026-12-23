@@ -127,7 +127,7 @@
 <details>
 <summary><b>เฉลย Q7</b> — B</summary>
 
-`Full Scans/sec` สูงผิดจาก baseline = query สแกนทั้งตารางบ่อย (missing index หรือ workload เปลี่ยน) ส่วน `Forwarded Records/sec` สูง = heap ที่ถูก update ให้แถวใหญ่ขึ้นถูก forward ไปหน้าอื่นตลอด (heap fragmentation — ทางแก้คือสร้าง clustered index หรือ rebuild) — อ่านต่อ: [Section 10.1 หัวข้อ 4 ตาราง Counters ที่ต้องรู้จัก](Sections/01_Monitoring_Tracing/README.md)
+`Full Scans/sec` สูงผิดจาก baseline = query สแกนทั้งตารางบ่อย (missing index หรือ workload เปลี่ยน) ส่วน `Forwarded Records/sec` สูง = heap ที่ถูก update ให้แถวใหญ่ขึ้นถูก forward ไป page อื่นตลอด (heap fragmentation — ทางแก้คือสร้าง clustered index หรือ rebuild) — อ่านต่อ: [Section 10.1 หัวข้อ 4 ตาราง Counters ที่ต้องรู้จัก](Sections/01_Monitoring_Tracing/README.md)
 </details>
 
 <details>

@@ -143,7 +143,7 @@ GROUP BY fg.name, fg.type_desc;
 | Index | เหมาะกับ | ข้อควรรู้ |
 |:--------|:----------|:-----------|
 | **HASH** | equality lookup (`WHERE key = @p`) เท่านั้น | ต้องตั้ง **`BUCKET_COUNT`** — แนะนำ ~1–2 เท่าของจำนวนแถวเอกลักษณ์ที่คาด; ตั้งต่ำเกิน → chain ยาว ค้นช้า |
-| **NONCLUSTERED (Bw-tree)** | range scan (`>`, `<`, `BETWEEN`, `ORDER BY`) | index แบบ lock-free เชื่อมหน้าแบบ pointer |
+| **NONCLUSTERED (Bw-tree)** | range scan (`>`, `<`, `BETWEEN`, `ORDER BY`) | index แบบ lock-free เชื่อม page ด้วย pointer |
 
 > [!IMPORTANT]
 > กฎเหล็กที่เจอบ่อย: ห้าม `TRUNCATE TABLE`, FK อ้างไปตาราง disk-based ไม่ได้ (อ้างระหว่างตาราง MO กันเองได้), สูงสุด 8 indexes ต่อตาราง, `BUCKET_COUNT` แก้ไม่ได้ต้อง drop สร้างใหม่ และ **ตาราง memory-optimized ไม่ใช้ buffer pool** — memory ของมันถูกจองผ่าน `MEMORYCLERK_XTP` (หัวข้อ 5) ต้องวางแผน memory ทั้งตารางไว้ใน `max server memory` เดียวกัน

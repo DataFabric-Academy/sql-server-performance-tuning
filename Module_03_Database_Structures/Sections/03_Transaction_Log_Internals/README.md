@@ -277,13 +277,13 @@ GO
 
 ---
 
-## 5. Ghost Records — แถวที่ถูกลบแล้วแต่ยังอยู่บนหน้า
+## 5. Ghost Records — แถวที่ถูกลบแล้วแต่ยังอยู่บน page
 
 ### 5.1 นิยามก่อนใช้
 
-**Ghost Record** = แถวที่ถูก DELETE แล้วแต่ยังกางอยู่บน page — engine เพียง mark ธงว่า "ลบแล้ว" แทนที่จะเคาะออกทันที ทั้งนี้เพื่อ (1) ลดงานของตัว DELETE (ลบเป็นเรื่องของ background), (2) ให้ scan ที่กำลังอ่านหน้านั้นอยู่มองเห็นสถานะที่สอดคล้องกัน (เชื่อมกับ isolation ใน Module 5)
+**Ghost Record** = แถวที่ถูก DELETE แล้วแต่ยังกางอยู่บน page — engine เพียง mark ธงว่า "ลบแล้ว" แทนที่จะเคาะออกทันที ทั้งนี้เพื่อ (1) ลดงานของตัว DELETE (ลบเป็นเรื่องของ background), (2) ให้ scan ที่กำลังอ่าน page นั้นอยู่มองเห็นสถานะที่สอดคล้องกัน (เชื่อมกับ isolation ใน Module 5)
 
-**Ghost Cleanup Task** คือ background process ที่คอยกวาด ghost ออกจากหน้าเป็นระยะ และสามารถถูกเรียกให้ทำงานเมื่อ page จำเป็นต้องเก็บกวาด
+**Ghost Cleanup Task** คือ background process ที่คอยกวาด ghost ออกจาก page เป็นระยะ และสามารถถูกเรียกให้ทำงานเมื่อ page จำเป็นต้องเก็บกวาด
 
 ### 5.2 เห็น ghost ด้วยตา
 
@@ -293,8 +293,8 @@ GO
 DROP TABLE IF EXISTS dbo.GhostLab;
 CREATE TABLE dbo.GhostLab (Id INT IDENTITY PRIMARY KEY, Col CHAR(50) DEFAULT 'x');
 INSERT dbo.GhostLab (Col) SELECT TOP (3000) 'x' FROM sys.all_objects;
-DELETE dbo.GhostLab WHERE Id % 2 = 0;   -- ลบ 1,500 แถว — ghost จะปรากฏบนหน้า
--- สำรวจทันที: หน้าไหนมี ghost?
+DELETE dbo.GhostLab WHERE Id % 2 = 0;   -- ลบ 1,500 แถว — ghost จะปรากฏบน page
+-- สำรวจทันที: page ไหนมี ghost?
 SELECT SUM(CAST(has_ghost_records AS INT)) AS pages_with_ghosts, COUNT(*) AS pages
 FROM sys.dm_db_database_page_allocations(DB_ID(), OBJECT_ID('dbo.GhostLab'), 1, 1, 'DETAILED')
 WHERE is_allocated = 1 AND page_type_desc = 'DATA_PAGE';
@@ -357,7 +357,7 @@ GO
 2. **VLF** แบ่ง log เชิงตรรกะตามกฎ grow (≤64 MB → 4, >64 MB–1 GB → 8, >1 GB → 16) — อ่านด้วย `sys.dm_db_log_info(DB_ID(...))` (และระวัง `NULL` ที่คืนไม่ครบบน build นี้)
 3. **Log truncation** เปิดให้เขียนทับ (ไม่ย่อไฟล์) — สิ่งขวางอ่านจาก `log_reuse_wait_desc` (`LOG_BACKUP` บน FULL คือเหตุ 9009 ยอดฮิต, `ACTIVE_TRANSACTION` มักมาจาก app ลืม commit)
 4. ราคา log ปรากฏเป็น wait `WRITELOG` — รวม micro-transaction ก่อนพิจารณา delayed durability; **Group Commit** รวม flush เมื่อ disk เร็ว (500 commit เหลือ 4 waits จากการรันจริง)
-5. **Ghost Records** คือแถวที่ถูกลบแต่ยังค้างหน้า — เห็นผ่าน `has_ghost_records` — และ Ghost Cleanup Task กวาดใน background
+5. **Ghost Records** คือแถวที่ถูกลบแต่ยังค้าง page — เห็นผ่าน `has_ghost_records` — และ Ghost Cleanup Task กวาดใน background
 6. แก้ VLF บวมต้อง shrink + grow ใหญ่ครั้งเดียวใน maintenance window — แก้ `FILEGROWTH` เฉย ๆ ไม่พอ
 
 ### ตรวจความเข้าใจ
@@ -367,7 +367,7 @@ GO
 3. `log_reuse_wait_desc = LOG_BACKUP` หมายความว่าอะไร ใครเป็นผู้ขยับจุดตัดบน FULL recovery และต่างจาก SIMPLE อย่างไร?
 4. ทดลองในหัวข้อ 3.2: ทำไม CHECKPOINT กลาง transaction ที่ยังเปิดจึงไม่ทำให้ log วนกลับมาใช้ได้? และตัวเลข used_pct ที่ไม่กลับลงเป๊ะหลัง commit อธิบายว่าอะไร?
 5. รันแล้วได้ WRITELOG waits เพิ่ม 4 ครั้งจาก 500 commits — ขัดกับทฤษฎี "1 commit = 1 flush" หรือไม่ เพราะอะไร? และสิ่งไหน (wait count หรือ wait ms) จะเจ็บกว่าบน production disk ช้า?
-6. Ghost Record คืออะไร ทำไม engine ถึงไม่ลบแถวออกจาก page ทันทีตอน DELETE และเครื่องมือใดใน section นี้บอกว่าหน้าไหนมี ghost อยู่?
+6. Ghost Record คืออะไร ทำไม engine ถึงไม่ลบแถวออกจาก page ทันทีตอน DELETE และเครื่องมือใดใน section นี้บอกว่า page ไหนมี ghost อยู่?
 
 **➡ ถัดไป:** [3.4 TempDB Internals — Contention, ADR และ Space Governance](../04_TempDB_Internals/README.md)
 

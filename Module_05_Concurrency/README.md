@@ -43,7 +43,7 @@ Read Committed (แบบ Pessimistic ซึ่งใช้ Shared Lock ใน�
 
 <details>
 <summary><b>2. Lock Escalation คืออะไร และทำไม SQL Server ถึงทำ?</b></summary>
-คือการรวม Lock ระดับแถว/หน้าจำนวนมาก (เกินเกณฑ์ ~5,000 ต่อ statement หรือ memory threshold) เป็น Table Lock เพื่อประหยัด Memory แต่อาจทำให้คนอื่นใช้งาน Table นั้นไม่ได้เลย
+คือการรวม Lock ระดับ row/page จำนวนมาก (เกินเกณฑ์ ~5,000 ต่อ statement หรือ memory threshold) เป็น Table Lock เพื่อประหยัด Memory แต่อาจทำให้คนอื่นใช้งาน Table นั้นไม่ได้เลย
 </details>
 
 <details>

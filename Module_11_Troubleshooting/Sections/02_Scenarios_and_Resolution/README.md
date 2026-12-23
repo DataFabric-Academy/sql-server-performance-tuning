@@ -347,7 +347,7 @@ ORDER BY avg_duration_ms;
 
 ### อาการ
 
-ระบบ OLTP "สะดุด" ตอนคีย์ข้อมูลถี่ ๆ — แต่ละ transaction เล็กมากแต่ duration มีค่า log flush รวมกันแพง Waits โชว์ `WRITELOG` (รอ log harden) หรือ `PAGEIOLATCH_*` (รอหน้าจาก disk)
+ระบบ OLTP "สะดุด" ตอนคีย์ข้อมูลถี่ ๆ — แต่ละ transaction เล็กมากแต่ duration มีค่า log flush รวมกันแพง Waits โชว์ `WRITELOG` (รอ log harden) หรือ `PAGEIOLATCH_*` (รอ page จาก disk)
 
 ### วินิจฉัย
 

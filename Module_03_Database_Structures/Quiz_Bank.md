@@ -13,7 +13,7 @@
 - C. Page → Data File → Extent → Filegroup
 - D. Extent → Page → Filegroup → Data File
 
-### Q2. Allocation Map ใด "บอกว่า Page แต่ละหน้ายังมีที่ว่างเท่าไร" และครอบคลุมกี่ page ต่อแผนที่หนึ่ง?
+### Q2. Allocation Map ใด "บอกว่าแต่ละ page ยังมีที่ว่างเท่าไร" และครอบคลุมกี่ page ต่อแผนที่หนึ่ง?
 - A. GAM — 64,000 extents (~4 GB)
 - B. IAM — ต่อ object เดียว
 - C. PFS — 8,088 pages (~64 MB)
@@ -27,13 +27,13 @@
 
 ### Q4. แล็บ insert ทีละแถว 3,000 แถวแล้วได้: `BadKeyTable` (GUID) frag **98.5%**, 132 pages, space_used 67.1% ส่วน `GoodKeyTable` (IDENTITY) frag **1.2%**, 86 pages, space_used 97.8% — อธิบายเชิงกลไกที่ถูกต้องคือข้อใด?
 - A. GUID เป็นชนิดข้อมูล 16 bytes จึงทำให้แถวใหญ่กว่า INT และอัด page ได้น้อยกว่า
-- B. NEWID() สุ่มค่าใหม่ทุกครั้ง — insert ตกที่ "กลาง index" ตลอด ทำให้เกิด page split ต่อเนื่อง (page เก่าแตกเป็นสองหน้าซึ่งอัดได้เพียงครึ่ง) ส่วน IDENTITY append ท้าย index ตลอดจึงไม่ split
+- B. NEWID() สุ่มค่าใหม่ทุกครั้ง — insert ตกที่ "กลาง index" ตลอด ทำให้เกิด page split ต่อเนื่อง (page เก่าแตกเป็นสอง pages ซึ่งอัดได้เพียงครึ่ง) ส่วน IDENTITY append ท้าย index ตลอดจึงไม่ split
 - C. `CHAR(200)` ไม่รองรับ clustered index ที่ key เป็น UNIQUEIDENTIFIER
 - D. fragmentation เกิดจาก auto-grow ของไฟล์ ไม่เกี่ยวกับรูปแบบ key
 
 ### Q5. Page split จากการ insert กลาง index ส่งผลอย่างไรต่อ transaction log?
 - A. ไม่กระทบ — log จดเฉพาะแถวที่ insert
-- B. ทุก split ต้อง log ทั้งสองหน้าที่แตก (ไม่ใช่แค่แถวใหม่) — insert จำนวนมากที่ split ตลอดจึงบวม log และเพิ่ม I/O
+- B. ทุก split ต้อง log ทั้งสอง page ที่แตก (ไม่ใช่แค่แถวใหม่) — insert จำนวนมากที่ split ตลอดจึงบวม log และเพิ่ม I/O
 - C. log ถูกข้ามเมื่อ page split เพราะเป็นการทำงานภายใน engine
 - D. split เขียน log เฉพาะเมื่อ database อยู่ใน SIMPLE recovery
 
@@ -89,7 +89,7 @@
 
 ### Q15. จากแล็บจริง: ตรวจ `sys.dm_db_log_info` พบ log ของ AdventureWorks รวม ~136 MB มีเพียง **6 VLFs** แต่ขนาดคละกัน — มีทั้งก้อน 64 MB และก้อนละ ~1.9–2.2 MB — จากร่องรอยนี้อนุมานประวัติการตั้งค่าได้อย่างไร และถ้าจะ "รีเซ็ต VLF จริงจัง" ต้องทำอย่างไร (และควรทำช่วงไหน)?
 
-### Q16. Mixed Extent กับ Uniform Extent ต่างกันอย่างไร แผนที่ใดติดตาม mixed extent ที่ยังมีหน้าว่าง และเพราะอะไร bitmap ตัวนี้จึงเคยเป็นจุด PAGELATCH contention อันดับหนึ่งของ tempdb ยุคเก่า?
+### Q16. Mixed Extent กับ Uniform Extent ต่างกันอย่างไร แผนที่ใดติดตาม mixed extent ที่ยังมี page ว่าง และเพราะอะไร bitmap ตัวนี้จึงเคยเป็นจุด PAGELATCH contention อันดับหนึ่งของ tempdb ยุคเก่า?
 
 ### Q17. แล็บจริง: loop สร้าง/ลบ temp table 20,000 รอบ "หนึ่งหน้าต่างเดียว" แล้ว polling 45 วินาที **ไม่เจอ** `PAGE%LATCH` บน `wait_resource '2:%'` เลย และ `PAGELATCH_EX` สะสมทั้ง instance = 40,456 ครั้ง / 590 ms (~0.01 ms ต่อครั้ง) — อธิบายว่าทำไมผลนี้จึง "ถูกต้องตามธรรมชาติ" และจะออกแบบเดโมให้ contention โผล่จริงต้องปรับอะไร
 
@@ -98,7 +98,7 @@
 
 ### Q19. เพื่อนเขียนสคริปต์ตรวจไฟล์ด้วย `SELECT size * 8 / 1024 ... FROM sys.master_files` แล้วพบ error `Arithmetic overflow error converting expression to data type int` บนบางแถว — สาเหตุคืออะไร คอลัมน์ `size`, `growth`, `max_size` ใช้หน่วยอะไรใน DMV นี้ และสคริปต์ที่ถูกต้องควรเขียนอย่างไร
 
-### Q20. หลังรัน `DELETE ... WHERE Id % 2 = 0` (ลบ 1,500 จาก 3,000 แถว) แล้วสำรวจทันทีพบ `has_ghost_records = 29 จาก 29 data pages` แต่ `ghost_record_count` ใน `sys.dm_db_index_physical_stats` กลับเป็น 0 — Ghost Record คืออะไร ทำไม engine ไม่ลบออกจากหน้าทันที และเกณฑ์ใดทำให้สองค่านี้ไม่ตรงกัน
+### Q20. หลังรัน `DELETE ... WHERE Id % 2 = 0` (ลบ 1,500 จาก 3,000 แถว) แล้วสำรวจทันทีพบ `has_ghost_records = 29 จาก 29 data pages` แต่ `ghost_record_count` ใน `sys.dm_db_index_physical_stats` กลับเป็น 0 — Ghost Record คืออะไร ทำไม engine ไม่ลบออกจาก page ทันที และเกณฑ์ใดทำให้สองค่านี้ไม่ตรงกัน
 
 ---
 
@@ -113,7 +113,7 @@
 <details>
 <summary><b>เฉลย Q2</b> — C</summary>
 
-**PFS (Page Free Space)** ใช้ 1 byte ต่อ 1 page บอกความแน่น 5 ระดับ ครอบคลุม 8,088 pages (~64 MB) — ส่วน GAM/SGAM ครอบคลุม 64,000 extents (~4 GB) และ IAM เป็นแผนที่ "object นี้ใช้ extent ไหน" (per object) จำแบบคู่กัน: **PFS = หน้าเต็มไหน / GAM = extent ว่างไหน / SGAM = mixed extent ที่ยังว่าง / IAM = ของ object** — อ่านต่อ: [Section 3.1 — Allocation Maps](Sections/01_Structure_Internals/README.md)
+**PFS (Page Free Space)** ใช้ 1 byte ต่อ 1 page บอกความแน่น 5 ระดับ ครอบคลุม 8,088 pages (~64 MB) — ส่วน GAM/SGAM ครอบคลุม 64,000 extents (~4 GB) และ IAM เป็นแผนที่ "object นี้ใช้ extent ไหน" (per object) จำแบบคู่กัน: **PFS = page เต็มไหน / GAM = extent ว่างไหน / SGAM = mixed extent ที่ยังว่าง / IAM = ของ object** — อ่านต่อ: [Section 3.1 — Allocation Maps](Sections/01_Structure_Internals/README.md)
 </details>
 
 <details>
@@ -125,19 +125,19 @@
 <details>
 <summary><b>เฉลย Q4</b> — B</summary>
 
-ปัญหาไม่ใช่ขนาด type (A) แต่คือ **รูปแบบการ insert**: GUID สุ่มตำแหน่ง → แถวใหม่ต้องแทรกกลาง B-Tree ที่ตำแหน่งเรียงค่า ทำให้ page เดิม (เต็ม ~100%) ต้อง **แตกเป็นสองหน้าที่อัดได้ครึ่งหนึ่ง** ซ้ำตลอดเวลา → fragmentation สูง, page_count บวม, space_used ต่ำ (67.1%) — ฝั่ง IDENTITY เดินท้าย index เสมอ (ever-increasing) จึง append ไม่ split (frag 1.2%, space_used 97.8%) — อ่านต่อ: [Module 6 — Index Internals](../Module_06_Statistics_Index_Internals/Sections/02_Index_Internals/README.md) + [Labs Ex2](Labs/README.md) + [Section 3.1 หัวข้อ 4](Sections/01_Structure_Internals/README.md)
+ปัญหาไม่ใช่ขนาด type (A) แต่คือ **รูปแบบการ insert**: GUID สุ่มตำแหน่ง → แถวใหม่ต้องแทรกกลาง B-Tree ที่ตำแหน่งเรียงค่า ทำให้ page เดิม (เต็ม ~100%) ต้อง **แตกเป็นสอง pages ที่อัดได้ครึ่งหนึ่ง** ซ้ำตลอดเวลา → fragmentation สูง, page_count บวม, space_used ต่ำ (67.1%) — ฝั่ง IDENTITY เดินท้าย index เสมอ (ever-increasing) จึง append ไม่ split (frag 1.2%, space_used 97.8%) — อ่านต่อ: [Module 6 — Index Internals](../Module_06_Statistics_Index_Internals/Sections/02_Index_Internals/README.md) + [Labs Ex2](Labs/README.md) + [Section 3.1 หัวข้อ 4](Sections/01_Structure_Internals/README.md)
 </details>
 
 <details>
 <summary><b>เฉลย Q5</b> — B</summary>
 
-Transaction log บันทึกการแก้ไขทางกายภาพ — เมื่อ page split ข้อมูลที่ถูก "ย้าย" ข้ามหน้าก็ต้องเขียน log ด้วย จึงใช้ log **มากกว่าขนาดแถวที่ insert** หลายเท่าในรอบ split — นี่คือเหตุที่ Random GUID ทำให้ log โตเร็วควบคู่กับ fragmentation (คำถามท้ายแล็บข้อ 1) — อ่านต่อ: [Section 3.3 — Transaction Log Internals](Sections/03_Transaction_Log_Internals/README.md) + [Labs Wrap-up](Labs/README.md)
+Transaction log บันทึกการแก้ไขทางกายภาพ — เมื่อ page split ข้อมูลที่ถูก "ย้าย" ข้าม page ก็ต้องเขียน log ด้วย จึงใช้ log **มากกว่าขนาดแถวที่ insert** หลายเท่าในรอบ split — นี่คือเหตุที่ Random GUID ทำให้ log โตเร็วควบคู่กับ fragmentation (คำถามท้ายแล็บข้อ 1) — อ่านต่อ: [Section 3.3 — Transaction Log Internals](Sections/03_Transaction_Log_Internals/README.md) + [Labs Wrap-up](Labs/README.md)
 </details>
 
 <details>
 <summary><b>เฉลย Q6</b> — B</summary>
 
-SQL เขียนลงไฟล์ตาม **สัดส่วนพื้นที่ว่าง** (เช่น A ว่าง 10 GB, B ว่าง 5 GB → เขียน A 2 หน้า สลับ B 1 หน้า) — ไฟล์ที่โตไม่เท่ากันจึงรับ workload ไม่เท่ากัน ไฟล์ใหญ่กลายเป็น hotspot — ทุกไฟล์ต้องขนาด/autogrowth เท่ากันเพื่อกระจาย I/O สมดุล ข้อ A ผิดเพราะ PERCENT ทำให้ growth ต่างกันตามขนาดไฟล์ ยิ่งเบี่ยงเบน — อ่านต่อ: [Section 3.2 หัวข้อ Proportional Fill](Sections/02_Data_File_Internals/README.md)
+SQL เขียนลงไฟล์ตาม **สัดส่วนพื้นที่ว่าง** (เช่น A ว่าง 10 GB, B ว่าง 5 GB → เขียน A 2 page สลับ B 1 page) — ไฟล์ที่โตไม่เท่ากันจึงรับ workload ไม่เท่ากัน ไฟล์ใหญ่กลายเป็น hotspot — ทุกไฟล์ต้องขนาด/autogrowth เท่ากันเพื่อกระจาย I/O สมดุล ข้อ A ผิดเพราะ PERCENT ทำให้ growth ต่างกันตามขนาดไฟล์ ยิ่งเบี่ยงเบน — อ่านต่อ: [Section 3.2 หัวข้อ Proportional Fill](Sections/02_Data_File_Internals/README.md)
 </details>
 
 <details>
@@ -161,7 +161,7 @@ SQL เขียนลงไฟล์ตาม **สัดส่วนพื้�
 <details>
 <summary><b>เฉลย Q10</b> — B</summary>
 
-รูปแบบ `wait_resource = 'dbid:file_id:page_id'` → `2:1:1` คือ **database id 2 (tempdb), file 1, page 1 = allocation bitmap** — หลาย thread แย่งเขียนหน้า allocation เดียวกันตอนสร้าง temp table พร้อมกัน (PAGELATCH เป็น latch ใน memory ไม่ใช่ lock ข้อมูล และไม่ใช่ disk) — แก้ที่โครงสร้าง: เพิ่ม data files เท่ากัน (กระจาย bitmap) ไม่ใช่แค่เปลี่ยน disk; บน 2025 เสริมด้วย **ADR ใน tempdb** (`ALTER DATABASE tempdb SET ACCELERATED_DATABASE_RECOVERY = ON` + restart engine) และ **tempdb space governance** ผ่าน Resource Governor (ตอนนี้อยู่ใน Standard edition แล้ว) — อ่านต่อ: [Section 3.4](Sections/04_TempDB_Internals/README.md)
+รูปแบบ `wait_resource = 'dbid:file_id:page_id'` → `2:1:1` คือ **database id 2 (tempdb), file 1, page 1 = allocation bitmap** — หลาย thread แย่งเขียน page allocation เดียวกันตอนสร้าง temp table พร้อมกัน (PAGELATCH เป็น latch ใน memory ไม่ใช่ lock ข้อมูล และไม่ใช่ disk) — แก้ที่โครงสร้าง: เพิ่ม data files เท่ากัน (กระจาย bitmap) ไม่ใช่แค่เปลี่ยน disk; บน 2025 เสริมด้วย **ADR ใน tempdb** (`ALTER DATABASE tempdb SET ACCELERATED_DATABASE_RECOVERY = ON` + restart engine) และ **tempdb space governance** ผ่าน Resource Governor (ตอนนี้อยู่ใน Standard edition แล้ว) — อ่านต่อ: [Section 3.4](Sections/04_TempDB_Internals/README.md)
 </details>
 
 <details>
@@ -197,7 +197,7 @@ DBCC PAGE('AdventureWorks2025', 1, 736, 3);   -- 3 = header + row detail
 <details>
 <summary><b>เฉลย Q14</b></summary>
 
-Shrink ย้ายข้อมูลจากท้ายไฟล์มากองหน้า ทำให้ index เรียงกันใหม่แบบ "ข้ามหน้าสวนทาง" → **fragmentation ระดับสูง**; ต่อมา workload ต้องขยายพื้นที่อีก → ไฟล์ grow ใหม่ → วงจร **Shrink (สร้าง fragmentation + กิน CPU/I/O) → Grow (เสียเวลา + VLF/page allocation)** วนซ้ำทั้งวัน — ค่าใช้จ่ายสองฝั่งโดยไม่ได้อะไรกลับมา ที่ถูกคือวางขนาดไฟล์ให้พอกับ workload + growth เป็น MB ที่เหมาะสม และจัดการพื้นที่ด้วย maintenance ที่วางแผน (คำถามท้ายแล็บข้อ 3 ของ Module 3) — อ่านต่อ: [Module README คำถามท้ายบทข้อ 3](README.md)
+Shrink ย้ายข้อมูลจากท้ายไฟล์มากองหน้าไฟล์ ทำให้ index เรียงกันใหม่แบบ "ข้าม page สวนทาง" → **fragmentation ระดับสูง**; ต่อมา workload ต้องขยายพื้นที่อีก → ไฟล์ grow ใหม่ → วงจร **Shrink (สร้าง fragmentation + กิน CPU/I/O) → Grow (เสียเวลา + VLF/page allocation)** วนซ้ำทั้งวัน — ค่าใช้จ่ายสองฝั่งโดยไม่ได้อะไรกลับมา ที่ถูกคือวางขนาดไฟล์ให้พอกับ workload + growth เป็น MB ที่เหมาะสม และจัดการพื้นที่ด้วย maintenance ที่วางแผน (คำถามท้ายแล็บข้อ 3 ของ Module 3) — อ่านต่อ: [Module README คำถามท้ายบทข้อ 3](README.md)
 </details>
 
 <details>
@@ -212,9 +212,9 @@ VLF ขนาดคละกัน = **ฟอสซิลของการต�
 <summary><b>เฉลย Q16</b></summary>
 
 - **Uniform Extent** = ทั้ง 8 pages เป็นของ object เดียว (รูปแบบหลักในเวอร์ชันใหม่)
-- **Mixed Extent** = แชร์พื้นที่ร่วมกันหลาย object (ยุคเก่าใช้ประหยัดพื้นที่ให้ตารางเล็ก) — ติดตามด้วย **SGAM** (Shared GAM: bit 1 = mixed extent ที่ยังมีหน้าว่าง)
+- **Mixed Extent** = แชร์พื้นที่ร่วมกันหลาย object (ยุคเก่าใช้ประหยัดพื้นที่ให้ตารางเล็ก) — ติดตามด้วย **SGAM** (Shared GAM: bit 1 = mixed extent ที่ยังมี page ว่าง)
 
-เพราะการ insert ลง object ใหม่/เล็กต้องหา mixed extent ที่ว่างจาก **bitmap page เดียวกันทั้ง instance** หลายพัน session สร้าง temp table พร้อมกันใน tempdb ยุคเก่าจึงแย่งแก้ SGAM หน้าเดียวกัน → `PAGELATCH_EX/UP` แก้ด้วยการเพิ่ม tempdb data files กระจาย bitmap
+เพราะการ insert ลง object ใหม่/เล็กต้องหา mixed extent ที่ว่างจาก **bitmap page เดียวกันทั้ง instance** หลายพัน session สร้าง temp table พร้อมกันใน tempdb ยุคเก่าจึงแย่งแก้ SGAM page เดียวกัน → `PAGELATCH_EX/UP` แก้ด้วยการเพิ่ม tempdb data files กระจาย bitmap
 
 **ความลึกยุคใหม่ (ทดสอบจริงบน 2025):** ตั้งแต่ SQL Server 2016 uniform-only allocation (พฤติกรรม TF 1118) เป็น default ของ database ใหม่ — ตรวจได้ที่ `sys.databases.is_mixed_page_allocation_on` (0 = uniform only) — แต่การทดลองสร้างตารางใหม่ 1 แถวยังพบ DATA_PAGE แรกวางแบบไม่ชิดขอบ extent (offset 1) พร้อมธง mixed ขณะ IAM_PAGE ชิดขอบเสมอ สรุป: mixed extent ยังมีบทบาทเฉพาะ "หน้าแรก" ของ object จิ๋ว แต่ object ที่โตเกิน 8 pages จะได้ uniform extent ล้วน — อ่านต่อ: [Section 3.1 หัวข้อ 4](Sections/01_Structure_Internals/README.md) + [Section 3.4](Sections/04_TempDB_Internals/README.md)
 </details>
@@ -259,9 +259,9 @@ CASE max_size WHEN -1 THEN 'unlimited'
 <details>
 <summary><b>เฉลย Q20</b></summary>
 
-**Ghost Record** = แถวที่ถูก DELETE แล้วแต่ engine เพียง **mark ธงว่าลบแล้ว** บน page แทนการเคาะออกทันที — เพื่อลดงานตัว DELETE และให้ scan ที่กำลังอ่านหน้านั้นเห็นสถานะสอดคล้อง (รองรับ row-level locking/snapshot) แล้ว **Ghost Cleanup Task** (background) ค่อยกวาดออกเป็นระยะ
+**Ghost Record** = แถวที่ถูก DELETE แล้วแต่ engine เพียง **mark ธงว่าลบแล้ว** บน page แทนการเคาะออกทันที — เพื่อลดงานตัว DELETE และให้ scan ที่กำลังอ่าน page นั้นเห็นสถานะสอดคล้อง (รองรับ row-level locking/snapshot) แล้ว **Ghost Cleanup Task** (background) ค่อยกวาดออกเป็นระยะ
 
-สองค่าไม่ตรงกันได้เพราะ: `has_ghost_records` (จาก `sys.dm_db_database_page_allocations`) มาจากข้อมูล per-page ที่สะท้อนสถานะตอน DELETE เพิ่งเกิด (ทดสอบจริง: 29/29 หน้า) ขณะที่ `ghost_record_count` ของ `sys.dm_db_index_physical_stats` คือผล **scan ณ เวลาที่รัน** — บนระบบที่ cleanup กวาดทัน (หรือตัว DELETE เรียกเก็บกวาดเอง) ค่านี้เป็น 0 ได้ — เชื่อม: Trace Flag 661 ปิด Ghost Cleanup ได้แต่ห้ามใช้ (ขยะกองจนไฟล์โตไม่คืน) — อ่านต่อ: [Section 3.3 หัวข้อ 5](Sections/03_Transaction_Log_Internals/README.md)
+สองค่าไม่ตรงกันได้เพราะ: `has_ghost_records` (จาก `sys.dm_db_database_page_allocations`) มาจากข้อมูล per-page ที่สะท้อนสถานะตอน DELETE เพิ่งเกิด (ทดสอบจริง: 29/29 page) ขณะที่ `ghost_record_count` ของ `sys.dm_db_index_physical_stats` คือผล **scan ณ เวลาที่รัน** — บนระบบที่ cleanup กวาดทัน (หรือตัว DELETE เรียกเก็บกวาดเอง) ค่านี้เป็น 0 ได้ — เชื่อม: Trace Flag 661 ปิด Ghost Cleanup ได้แต่ห้ามใช้ (ขยะกองจนไฟล์โตไม่คืน) — อ่านต่อ: [Section 3.3 หัวข้อ 5](Sections/03_Transaction_Log_Internals/README.md)
 </details>
 
 **ท้ายชุดข้อสอบ:** ทำคะแนนได้ ≥ 16/20 ถือว่าผ่านมาตรฐานบทที่ 3 — ถ้ายังไม่ถึง ให้ย้อนอ่าน [3.1 Structure Internals](Sections/01_Structure_Internals/README.md) → [3.2 Data File Internals](Sections/02_Data_File_Internals/README.md) → [3.3 Transaction Log Internals](Sections/03_Transaction_Log_Internals/README.md) → [3.4 TempDB Internals](Sections/04_TempDB_Internals/README.md) และทำ [Labs](Labs/README.md) ซ้ำอีกรอบ
