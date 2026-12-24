@@ -196,6 +196,45 @@ GO
 > [!WARNING]
 > **กับดักที่โค้ดวิเคราะห์ QS มักพลาด:** ถ้า filter ข้อความด้วย `LIKE '%...%'` ระวัง (1) ตัววิเคราะห์ query จะจับ **ตัวมันเอง** เพราะ pattern ที่พิมพ์อยู่ใน text ของมันเอง — ใส่ `AND qt.query_sql_text NOT LIKE '%query_store%'` กันเสมอ; (2) วงเล็บเหลี่ยม `[...]` ใน pattern ถูกตีความเป็น character class — อย่าใส่ชื่อคอลัมน์แบบมีวงเล็บใน pattern
 
+### 4.1 Load generator — เห็น "plan ใหม่ที่ถดถอย" รอบต่อรอบ
+
+กรณี §4 คือ "index หาย → plan แย่" — ใน production พบบ่อยไม่แพ้กันคือ **plan ใหม่ถูก compile จาก snapshot ข้อมูลชั่วคราว**: batch job ทำข้อมูลพองตัวชั่วครู่, stats อัปเดตสด, compile เลือก Scan และ cache ไว้ — พอข้อมูลกลับสภาพเดิม plan แย่ยังค้างใช้อยู่ สคริปต์ [04_Load_Generator_Plan_Regression.sql](Scripts/04_Load_Generator_Plan_Regression.sql) จำลองเรื่องนี้เป็น 3 phase แบบ generator loop (200 รอบต่อ phase, มี kill-switch `##stopload` ให้ session อื่นหยุด load ได้กลางทาง):
+
+| Phase | เหตุการณ์ | plan ที่ได้ |
+|:------|:----------|:------------|
+| 1 Golden | compile ครั้งแรกจาก CustomerID 100 = 1 แถว | NCI Seek + Key Lookup |
+| 2 Chaos | เติม 150,000 แถวของ 100 + `UPDATE STATISTICS ... WITH FULLSCAN` + `sp_recompile` → compile ใหม่เห็น est 150,001 → แล้วลบข้อมูลชั่วคราวทิ้ง | **Clustered Index Scan** ถูก cache ค้าง (stats ก็ค้างเก่า) |
+| 3 Regressed | generator วิ่งค่า 100 ซ้ำ — จริง ๆ เหลือ 1 แถว แต่ยังใช้ plan ใหม่ | Scan ทั้งตารางทุกรอบ |
+
+แก่นของ Phase 2 (ความ "ซน" ทั้งหมดอยู่แค่ 4 บรรทัด — ไฟล์เต็มในสคริปต์):
+
+```sql
+INSERT INTO dbo.QS3_LoadOrders (CustomerID, Amount)
+SELECT TOP (150000) 100, 50.00 FROM sys.all_objects AS a CROSS JOIN sys.all_objects AS b;
+UPDATE STATISTICS dbo.QS3_LoadOrders IX_QS3_Load_Customer WITH FULLSCAN;
+EXEC sp_recompile 'dbo.usp_QS3_GetByCustomer';
+EXEC dbo.usp_QS3_GetByCustomer @CustomerID = 100;                          -- compile จาก snapshot ชั่วคราว
+DELETE FROM dbo.QS3_LoadOrders WHERE CustomerID = 100 AND OrderID > 1;     -- คืนข้อมูล แต่ plan/stats ค้าง
+```
+
+**Expected (รันจริง 2026-12-24, adventureworks5 — SQL Server 2025 17.0.1165.4, compat 170):**
+
+- Phase 1: 200 execs ใน **10 ms** · Phase 3: 200 execs ใน **3,415 ms** (~340 เท่าต่อ exec)
+- Query Store รายงาน query_id 1628 มี 2 plans:
+
+| plan_id | last_compile_start_time | execs | avg_duration_us | avg_reads |
+|--------:|:------------------------|------:|----------------:|----------:|
+| 1391 | 07:50:51 (compile ตอน Phase 1) | 200 | 10.3 | 5.0 |
+| 1398 | 07:50:54 (compile ใหม่ตอน Phase 2) | 198 | **16,453.0** | **528.3** |
+
+อ่านผลแบบมืออาชีพ:
+
+1. **plan ใหม่ (plan_id มากกว่า, compile ทีหลัง) คือตัวถดถอย** — ช้ากว่า ~1,600 เท่า เรื่องเล่าในตาราง QS ครบทั้งหลักฐานและเวลา: ใช้ชุดนี้เสนอทีมว่า "force plan เก่ากลับมาก่อน" หรือ "แก้ stats" (ดูต่อหัวข้อ 6 และ 8)
+2. เลข execs รวมได้ 398 ไม่ใช่ 401 (200+1+200) — QS เขียน runtime stats เป็น interval (ดู `interval_length_minutes`) และการ flush ไม่ได้รวมทุกรอบเสมอ — เลขต่างจากจำนวนรอบจริงเล็กน้อยเป็นเรื่องปกติ อย่าชี้ว่า "เขียน QS หาย"
+3. **โบนัสจากการรันจริงบน 2025:** ถ้าเปลี่ยน Phase 2 เป็น "compile ใหม่จากค่าที่ถี่ตั้งแต่แรก" (sniffing จัดเต็ม — 101 = 200,000 แถว) บน compat 170 **PSPO จะสร้าง dispatcher plan ให้อัตโนมัติ** และ regression ไม่เกิด (เช็คได้: `query_plan` ใน `sys.query_store_plan` มีคำว่า Dispatcher) — เคสที่ PSPO ช่วยไม่ได้คือ "compile จาก snapshot ข้อมูลชั่วคราว" แบบ demo นี้ จึงยังต้องพึ่ง plan forcing / Automatic Tuning
+
+> หมายเหตุ: proc ถูกสร้างใหม่ได้ object_id ใหม่ → Query Store บันทึก query_id ใหม่ สคริปต์จึงเลือกด้วย `ORDER BY q.query_id DESC` แล้วใช้ตัวล่าสุด
+
 ---
 
 ## 5. วิเคราะห์: "query เดียว 2 plans" จากข้อมูลจริง
