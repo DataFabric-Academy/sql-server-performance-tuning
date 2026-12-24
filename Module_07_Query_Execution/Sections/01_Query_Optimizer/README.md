@@ -178,6 +178,57 @@ ORDER BY plan_count DESC;
 2. `TRIVIAL` 221 plan — คิวรีง่ายจำนวนมาก (ส่วนใหญ่เป็น metadata query ของ SSMS และคิวรีตารางเดียว)
 3. `FULL + TimeOut` **64 plan** — optimizer หมดเวลาคิดแล้วคืน plan ที่ดีที่สุดที่คิดได้ ณ เวลานั้น (ต่อในหัวข้อ 4)
 
+### 2.1 อนุมาน stage ต่อคิวรี — คิวรีนี้เดินผ่าน Search ไหน?
+
+Counter `search 0 / search 1 / search 2` จาก `sys.dm_exec_query_optimizer_info` (หัวข้อ 3) เห็นเฉพาะภาพรวมทั้ง instance — SQL Server **ไม่มี output บอกตรง ๆ** ว่า plan ของคิวรีหนึ่ง ๆ มาจาก stage ไหน แต่อนุมานได้จาก attribute บน showplan XML:
+
+| สัญญาณ (attribute บน `StmtSimple`) | อนุมานว่า optimizer เดินถึง |
+|:---|:---|
+| `StatementOptmLevel = TRIVIAL` | จบก่อนเข้า search stages — หลุดออกที่ Trivial Plan |
+| `FULL` + `StatementOptmEarlyAbortReason = GoodEnoughPlanFound` | หยุดกลางทางเพราะเจอ plan ที่ cost ต่ำกว่า threshold — โดยทั่วไปคือ Search 1 (Quick Plan) |
+| `FULL` + `StatementOptmEarlyAbortReason = TimeOut` | หมดเวลา optimization — ลึกถึง Search 2 แล้วยังไม่จบ |
+| `FULL` โดยไม่มี reason | เดินครบ pipeline จนจบ (มักเกิดกับคิวรี cost สูง เช่น เกิน Cost Threshold for Parallelism) |
+
+ข้อจำกัดที่ต้องพูดตรง ๆ: `GoodEnoughPlanFound` **ไม่บอกว่าหยุดที่ Search 0 หรือ Search 1** (ทั้งสอง stage ใช้กลไก "ดีพอแล้วหยุด" เหมือนกัน) — การแยก stage เป็นตัวเลขได้แค่ระดับ instance เท่านั้น
+
+ดึงตรงจาก plan cache ได้ — จุดพลาดที่เจอจริง 3 อย่าง: (1) `CompileTime`/`CompileCPU`/`CompileMemory` อยู่บน `<QueryPlan>` **ไม่ใช่** `<StmtSimple>` (2) `SET NOCOUNT ON` กลายเป็น `<StmtSimple StatementType="SET ON/OFF">` ตัวแรกของ batch (3) trivial plan **ไม่ถูกเก็บใน `sys.dm_exec_query_stats`** ต้องดึงผ่าน `sys.dm_exec_cached_plans` หรือ Query Store:
+
+```sql
+WITH XMLNAMESPACES (DEFAULT 'http://schemas.microsoft.com/sqlserver/2004/07/showplan')
+SELECT
+  CASE WHEN st.text LIKE '%/*demo-trivial*/%'  THEN 'demo-trivial'
+       WHEN st.text LIKE '%/*demo-simple*/%'   THEN 'demo-simple'
+       WHEN st.text LIKE '%/*demo-medium*/%'   THEN 'demo-medium'
+       WHEN st.text LIKE '%/*demo-complex*/%'  THEN 'demo-complex' END AS marker,
+  qp.query_plan.value('(/ShowPlanXML/BatchSequence/Batch/Statements/StmtSimple/@StatementOptmLevel)[1]','varchar(20)')            AS optm_level,
+  qp.query_plan.value('(/ShowPlanXML/BatchSequence/Batch/Statements/StmtSimple/@StatementOptmEarlyAbortReason)[1]','varchar(30)') AS early_abort,
+  qp.query_plan.value('(/ShowPlanXML/BatchSequence/Batch/Statements/StmtSimple/QueryPlan/@CompileTime)[1]','int')                 AS compile_ms,
+  qp.query_plan.value('(/ShowPlanXML/BatchSequence/Batch/Statements/StmtSimple/@StatementSubTreeCost)[1]','float')                AS est_cost
+FROM sys.dm_exec_cached_plans cp
+CROSS APPLY sys.dm_exec_query_plan(cp.plan_handle) qp
+CROSS APPLY sys.dm_exec_sql_text(cp.plan_handle) st
+WHERE st.text LIKE '%/*demo-%' AND st.text NOT LIKE '%XMLNAMESPACES%';
+```
+
+(คิวรี 4 ระดับที่เติม cache อยู่ใน [Scripts/03_Optimizer_Stages.sql](Scripts/03_Optimizer_Stages.sql): trivial = seek จุดเดียว, simple = join 2 + GROUP BY, medium = join 3 + COUNT(DISTINCT), complex = join 7 + OR + HAVING)
+
+**Expected (รันจริง 2026-12-24, adventureworks5 — SQL Server 2025 17.0.1165.4):**
+
+| marker | optm_level | early_abort | compile_ms | est_cost |
+|:---|:---|:---|---:|---:|
+| demo-trivial | NULL | NULL | NULL | NULL |
+| demo-simple | FULL | NULL | 4 | 1.78 |
+| demo-medium | FULL | NULL | 9 | 5.50 |
+| demo-complex | FULL | **GoodEnoughPlanFound** | 44 | **0.053** |
+
+อ่านผลแบบมืออาชีพ:
+
+1. `demo-trivial` ว่างหมด — trivial plan ไม่ผ่าน cost model จึงไม่มี attribute ให้อ่าน และมันยัง **หายไปจาก `sys.dm_exec_query_stats`** (พิสูจน์ด้วย batch 6 ในสคริปต์) — จุดนี้ทำให้หลาย checklist "หา top compile cost ไม่ครบ" โดยไม่รู้ตัว
+2. `demo-complex` ดูซับซ้อนสุดแต่จบด้วย GoodEnoughPlanFound — optimizer เจอ plan ถูก (cost 0.053, seek ล้วน) ใน stage ต้น ๆ แล้วหยุด: **คิวรีซับซ้อน ≠ ต้องเดิน Search 2 เสมอ**
+3. `demo-medium` cost 5.50 เกิน Cost Threshold for Parallelism (default 5) และไม่มี early abort — เดินลึกกว่าเพื่อน (compile 9 ms เทียบ 4 ms ของ simple)
+
+และเชื่อมกับ counter ระดับ instance ได้ตรงตัว: `optimizations` = `trivial plan` + `search 0` + `search 1` + `search 2` — รันจริงวันเดียวกัน: 30,911 = 26,031 + 2,242 + 2,635 + 3 (ทุกคิวรีจบ stage เดียว ไม่ซ้ำ stage) ส่วน `timeout` สะสม 305 ครั้ง ณ วันนี้ (ต่างจาก 34 ครั้งตอน 2026-10-02 ได้แค่เทียบ trend เพราะเป็นค่าสะสมตั้งแต่ restart และ server นี้มี workload ร่วมของห้องเรียน)
+
 ---
 
 ## 3. Cost Model — ภาษาที่ Optimizer ใช้ตัดสิน
