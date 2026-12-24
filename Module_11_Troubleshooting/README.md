@@ -31,7 +31,9 @@
 
 ---
 
-## <details>
+## 📝 Review Quiz (Knowledge Check)
+
+<details>
 <summary><b>1. ขั้นตอนแรกของการ Troubleshooting คืออะไร?</b></summary>
 Define the Problem: ต้องรู้ขอบเขตก่อนว่าช้าที่ใคร ใครเป็นคนบ่น และช้าช่วงเวลาไหน (ไม่ใช่เดาสุ่ม)
 </details>

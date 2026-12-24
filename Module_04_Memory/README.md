@@ -14,10 +14,6 @@
 
 ---
 
----
-
----
-
 
 ## 📚 Sections (สารบัญบทเรียน)
 
@@ -38,7 +34,9 @@
 ---
 
 
-## <details>
+## 📝 Review Quiz (Knowledge Check)
+
+<details>
 <summary><b>1. Page Life Expectancy (PLE) หมายถึงอะไร?</b></summary>
 ค่าเฉลี่ยเวลาที่ Page อยู่ใน Buffer Pool (หน่วยเป็นวินาที) ถ้าค่าลดลงอย่างรวดเร็ว (รูปฟันเลื่อย) บ่งบอก Memory Pressure
 </details>
@@ -52,8 +50,6 @@
 <summary><b>3. RESOURCE_SEMAPHORE wait type บอกอะไร?</b></summary>
 บอกว่า Query ต้องรอ Memory Grant สำหรับ Sort/Hash Operation แสดงว่ามี Workload ที่ต้องการ Memory เยอะเกินไป
 </details>
-
----
 
 ---
 

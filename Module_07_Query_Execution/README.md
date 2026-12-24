@@ -14,9 +14,6 @@ SQL เป็นภาษาแบบ Declarative (กำหนดผลลั�
 
 ---
 
----
-
-
 ## 📚 Sections (สารบัญบทเรียน)
 
 | # | Section |
@@ -35,8 +32,9 @@ SQL เป็นภาษาแบบ Declarative (กำหนดผลลั�
 
 ---
 
+## 📝 Review Quiz (Knowledge Check)
 
-## <details>
+<details>
 <summary><b>1. Logical Reads กับ Physical Reads ต่างกันอย่างไร?</b></summary>
 Logical Reads คือการอ่านจาก Memory (Buffer Pool) ซึ่งเร็วมาก ส่วน Physical Reads คือการอ่านจาก Disk จริงๆ ซึ่งช้ากว่ามาก
 </details>
@@ -54,10 +52,9 @@ Logical Reads คือการอ่านจาก Memory (Buffer Pool) ซ�
 
 ---
 
----
+## 🆕 Intelligent Query Processing ครบทุกรุ่น (2017 → 2025)
 
-
-## | ฟีเจอร์ | รุ่นที่เริ่ม | สาระสำคัญ |
+| ฟีเจอร์ | รุ่นที่เริ่ม | สาระสำคัญ |
 |:--------|:------------|:----------|
 | Adaptive Joins | 2017 (DB compat 140) | เลือก join strategy หลัง scan แถวแรก |
 | Memory Grant Feedback | 2017 / **persisted ใน 2019+** | ปรับ grant จาก spill/overgrant รอบก่อน |

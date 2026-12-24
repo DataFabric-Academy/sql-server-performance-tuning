@@ -14,8 +14,6 @@
 
 ---
 
----
-
 
 ## 📚 Sections (สารบัญบทเรียน)
 
@@ -35,7 +33,9 @@
 ---
 
 
-## <details>
+## 📝 Review Quiz (Knowledge Check)
+
+<details>
 <summary><b>1. ข้อดีหลักของ XEvents เมื่อเทียบกับ SQL Profiler คืออะไร?</b></summary>
 Lightweight และ Scalable กว่า มีผลกระทบต่อเครื่องน้อยกว่ามาก เพราะมีสถาปัตยกรรมแบบ Asynchronous และ Buffering
 </details>
@@ -50,8 +50,6 @@ Lightweight และ Scalable กว่า มีผลกระทบต่อ
 ข้อมูลเก็บใน Memory แบบวงกลม (FIFO) ถ้ามี Event เข้ามาเยอะ ข้อมูลเก่าจะถูกเขียนทับหายไป จึงไม่เหมาะกับการเก็บข้อมูลระยะยาว
 </details>
 
-
----
 
 ---
 

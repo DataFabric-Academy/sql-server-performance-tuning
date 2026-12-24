@@ -36,7 +36,9 @@ Concurrency คือความสามารถของระบบฐา�
 
 ---
 
-## <details>
+## 📝 Review Quiz (Knowledge Check)
+
+<details>
 <summary><b>1. Isolation Level ใดที่เป็น Default ของ SQL Server และมีโอกาสเกิด Blocking สูง?</b></summary>
 Read Committed (แบบ Pessimistic ซึ่งใช้ Shared Lock ในการอ่าน — บน DB ที่เปิด RCSI พฤติกรรมจะเปลี่ยนเป็นอ่านจาก version store แทน)
 </details>

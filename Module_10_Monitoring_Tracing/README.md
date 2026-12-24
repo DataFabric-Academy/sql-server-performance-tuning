@@ -12,8 +12,6 @@
 
 ---
 
----
-
 
 ## 📚 Sections (สารบัญบทเรียน)
 
@@ -32,7 +30,9 @@
 ---
 
 
-## <details>
+## 📝 Review Quiz (Knowledge Check)
+
+<details>
 <summary><b>1. Baseline กับ Benchmark ต่างกันอย่างไร?</b></summary>
 Baseline คือข้อมูลสถิติที่แสดง "สถานะปกติ" ของระบบ ส่วน Benchmark คือเกณฑ์มาตรฐานหรือเป้าหมายที่กำหนดไว้
 </details>
@@ -46,8 +46,6 @@ sys.dm_exec_requests ใช้ตรวจสอบคำสั่งที่�
 <summary><b>3. ค่า Avg. Disk sec/Read เท่าไหร่ถือว่าเริ่มมีปัญหา?</b></summary>
 มากกว่า 20ms เริ่มมีปัญหาคอขวด (Potential Bottleneck) และควรตรวจสอบ Storage Subsystem
 </details>
-
----
 
 ---
 

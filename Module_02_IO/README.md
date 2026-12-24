@@ -14,8 +14,6 @@
 
 ---
 
----
-
 
 ## 📚 Sections (สารบัญบทเรียน)
 
@@ -37,7 +35,9 @@
 ---
 
 
-## <details>
+## 📝 Review Quiz (Knowledge Check)
+
+<details>
 <summary><b>1. Latency ที่ดีสำหรับ Log File ควรอยู่ในช่วงเท่าไหร่?</b></summary>
 1-5 ms ถือว่าดีมาก (Optimal) สำหรับ Log File เนื่องจากเป็น Sequential Write ที่ต้องการความเร็วสูง
 </details>
@@ -51,8 +51,6 @@
 <summary><b>3. Allocation Unit Size ที่แนะนำสำหรับ SQL Server คือเท่าไหร่?</b></summary>
 64KB เพราะ SQL Server ทำ I/O เป็น Extent (64KB = 8 Pages) การตั้งค่านี้ช่วยลด Overhead ของ File System
 </details>
-
----
 
 ---
 

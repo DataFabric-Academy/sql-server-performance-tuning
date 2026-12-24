@@ -118,8 +118,6 @@ x.value('(event/data[@name="duration"]/value)[1]', 'BIGINT')
 
 ---
 
----
-
 ## เฉลยพร้อมคำอธิบาย
 
 ### Q1 — ข้อ B (Predicate)
